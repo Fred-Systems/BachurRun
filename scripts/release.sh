@@ -141,7 +141,7 @@ Signed with the permanent Bachur Run release key. SHA-256 certificate fingerprin
 - Optimized for compact portrait screens (low / medium / high graphics profiles)
 
 Install the APK on Android 7.0+ and confirm the installation prompt. Progress stays local on the device." \
-		--verify
+		--verify-tag
 fi
 
 echo "DONE: $OUT (v${VER}, code ${CODE})"

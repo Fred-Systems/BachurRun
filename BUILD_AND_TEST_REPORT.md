@@ -25,7 +25,7 @@ Release: https://github.com/Fred-Systems/BachurRun/releases/tag/v1.0.0
 | ZIP integrity and 4-byte `.so` alignment | PASS |
 | INTERNET, VIBRATE, REQUEST_INSTALL_PACKAGES permissions | PASS |
 | Game data present in APK | PASS |
-| SHA-256 of signed APK | `7fb914cb11e7c2ff12b4dc175aac18e6c9b46b2b0aa64d085c86578e01b867e7` |
+| SHA-256 of signed APK | `9bcf7f873cb212a0f84eb31cb846a3eaa5098226c5536820bf41912ac055bc20` |
 
 Godot intentionally exports an unsigned APK (it reports a missing release keystore warning);
 `scripts/release.sh` then signs that APK with the permanent key using apksigner and verifies
