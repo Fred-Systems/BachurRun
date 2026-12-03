@@ -1,0 +1,41 @@
+[application]
+
+config/name="Bachur Run"
+config/description="A premium offline Jewish-themed endless runner for Android"
+config/version="1.0.0"
+run/main_scene="res://scenes/splash.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+config/icon="res://assets/art/icon_192.png"
+
+[autoload]
+
+GameState="*res://game/autoload/GameState.gd"
+AudioManager="*res://game/autoload/AudioManager.gd"
+SceneRouter="*res://game/autoload/SceneRouter.gd"
+UpdateChecker="*res://game/autoload/UpdateChecker.gd"
+
+[display]
+
+window/size/viewport_width=480
+window/size/viewport_height=854
+window/size/resizable=false
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=1
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.04, 0.05, 0.12, 1)
+anti_aliasing/quality/msaa_2d=0
+anti_aliasing/quality/msaa_3d=0
+textures/vram_compression/import_etc2_astc=true
+
+[audio]
+
+driver/enable_input=false
+
+[physics]
+
+common/physics_ticks_per_second=30

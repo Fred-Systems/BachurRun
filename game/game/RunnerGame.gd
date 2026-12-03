@@ -1,0 +1,314 @@
+extends Node3D
+
+const STATE_COUNTDOWN := 0
+const STATE_PLAYING := 1
+const STATE_PAUSED := 2
+const STATE_OVER := 3
+
+var state: int = STATE_COUNTDOWN
+var track: Track
+var player: Player
+var chaser: Node3D
+var hud: Control
+var camera: Camera3D
+var world_env: WorldEnvironment
+var current_hood: Dictionary
+var holiday: Dictionary
+
+var distance: float = 0.0
+var score: int = 0
+var coins_run: int = 0
+var records: int = 0
+var slides: int = 0
+var jumps: int = 0
+var dodges: int = 0
+var speed: float = 13.0
+var gap: float = 12.0
+var countdown: float = 1.6
+var warning_timer: float = 0.0
+var powerups: Dictionary = {"Magnet": 0.0, "Shield": 0.0, "Boost": 0.0, "Double": 0.0, "Slow": 0.0}
+var base_jump_scale: float = 1.0
+var overlay: Control
+var _touch_start: Vector2 = Vector2.ZERO
+var _touch_index: int = -1
+
+func _ready() -> void:
+	holiday = CharacterDefs.holiday()
+	current_hood = CharacterDefs.get_neighborhood(GameState.get_stat("best_distance"))
+	_build_world()
+	_build_player()
+	_build_hud()
+	AudioManager.play_music("music_run")
+	hud.big_message("READY!", 1.0)
+
+func _build_world() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = current_hood["sky"]
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.48, 0.52, 0.68)
+	env.ambient_light_energy = 0.85
+	env.fog_enabled = true
+	env.fog_light_color = current_hood["sky"]
+	env.fog_depth_begin = 45.0
+	env.fog_depth_end = 115.0
+	world_env = WorldEnvironment.new()
+	world_env.environment = env
+	add_child(world_env)
+	var sun := DirectionalLight3D.new()
+	sun.light_energy = 1.15
+	sun.rotation = Vector3(-0.75, -0.55, 0.0)
+	add_child(sun)
+	camera = Camera3D.new()
+	camera.fov = 63.0
+	camera.near = 0.1
+	camera.far = 160.0
+	camera.position = Vector3(0, 3.5, 8.6)
+	camera.rotation = Vector3(-0.27, 0, 0)
+	add_child(camera)
+	track = Track.new()
+	add_child(track)
+	track.setup(current_hood, clampf(float(GameState.get_stat("best_distance")) / 6000.0, 0.0, 0.5) * 0.4)
+
+func _build_player() -> void:
+	player = Player.new()
+	add_child(player)
+	player.setup(GameState.get_selected_character(), GameState.get_selected_outfit(), GameState.get_upgrade_level("jump"))
+	base_jump_scale = player.jump_scale
+	player.jumped.connect(func(): jumps += 1; AudioManager.play_sfx("sfx_jump"))
+	player.slid.connect(func(): slides += 1; AudioManager.play_sfx("sfx_slide"))
+	chaser = MeshFactory.make_character(8, true, {})
+	add_child(chaser)
+	chaser.position = Vector3(0, 0, -gap)
+
+func _build_hud() -> void:
+	hud = preload("res://game/game/HUD.gd").new()
+	add_child(hud)
+	hud.pause_pressed.connect(toggle_pause)
+
+func _process(delta: float) -> void:
+	if state == STATE_COUNTDOWN:
+		countdown -= delta
+		if countdown <= 0.0:
+			state = STATE_PLAYING
+			hud.big_message("GO!", 0.5)
+		player.update(delta * 0.4, 0.3)
+		return
+	if state != STATE_PLAYING:
+		return
+	elapsed_step(delta)
+
+func elapsed_step(delta: float) -> void:
+	var slow := 0.55 if powerups["Slow"] > 0.0 else 1.0
+	var headstart := 1.0 + float(GameState.get_upgrade_level("headstart")) * 0.04 if distance < 20.0 else 1.0
+	speed = (13.2 + minf(distance / 260.0, 12.0)) * slow * headstart
+	distance += speed * delta * 0.42
+	score = int(distance * 10.0 * (1.0 + 0.1 * float(GameState.get_upgrade_level("score"))))
+	track.difficulty = clampf(distance / 6000.0, 0.0, 1.0)
+	var hood := CharacterDefs.get_neighborhood(int(distance))
+	if hood["id"] != current_hood["id"]:
+		current_hood = hood
+		track.apply_neighborhood(hood)
+		world_env.environment.background_color = hood["sky"]
+		world_env.environment.fog_light_color = hood["sky"]
+		hud.big_message("Welcome to " + str(hood["name"]) + "!", 1.4)
+		AudioManager.play_sfx("sfx_unlock")
+	var magnet_radius := 0.0
+	if powerups["Magnet"] > 0.0:
+		magnet_radius = 14.0 + float(GameState.get_upgrade_level("magnet")) * 6.0
+	var events: Array = track.update(delta, speed, player.get_x(), player.get_y(), player.sliding, magnet_radius)
+	for ev in events:
+		_handle_event(ev)
+	player.update(delta, speed / 13.0)
+	gap = minf(12.0, gap + delta * 0.32)
+	chaser.position.z = -gap
+	chaser.position.x = lerpf(chaser.position.x, player.position.x, clampf(delta * 2.2, 0.0, 1.0))
+	chaser.position.y = sin(distance * 0.35) * 0.06
+	warning_timer -= delta
+	if gap < 5.5 and warning_timer <= 0.0:
+		warning_timer = 1.6
+		AudioManager.play_sfx("sfx_chaser", 1.0, -6.0)
+	for k in powerups.keys():
+		if powerups[k] > 0.0:
+			powerups[k] = maxf(0.0, powerups[k] - delta)
+			if powerups[k] == 0.0 and k == "Boost":
+				player.jump_scale = base_jump_scale
+	if gap <= 2.0:
+		_end_run()
+		return
+	hud.update_data(score, coins_run, int(distance), GameState.get_stat("best_distance"), str(holiday["name"]), powerups, gap)
+
+func _handle_event(ev: Dictionary) -> void:
+	var kind := str(ev.get("event", ""))
+	if kind == "collect":
+		var item := str(ev["kind"])
+		if item == "coin":
+			var c := GameState.get_selected_character()
+			var mult := (1.0 + float(c["coins"]) + 0.2 * float(GameState.get_upgrade_level("coins"))) * (2.0 if powerups["Double"] > 0.0 else 1.0)
+			coins_run += int(round(float(ev["value"]) * mult))
+			AudioManager.play_sfx("sfx_coin", 1.0 + float(coins_run % 5) * 0.04, -4.0)
+		elif item == "record":
+			records += 1
+			coins_run += 12
+			AudioManager.play_sfx("sfx_unlock")
+		elif item == "prize":
+			coins_run += 40
+			GameState.add_gems(1)
+			AudioManager.play_sfx("sfx_finish")
+		elif item == "powerup":
+			_activate_powerup(str(ev.get("powerup", "magnet")))
+	elif kind == "dodge":
+		dodges += 1
+	elif kind == "hit":
+		if player.is_hit_invulnerable():
+			return
+		if powerups["Shield"] > 0.0:
+			powerups["Shield"] = 0.0
+			player.invuln = 1.4
+			AudioManager.play_sfx("sfx_powerup")
+			hud.big_message("SHIELD SAVED YOU!", 0.9)
+			return
+		gap -= 6.0
+		player.invuln = 1.6
+		AudioManager.play_sfx("sfx_hit")
+		AudioManager.vibrate(80)
+		hud.big_message("WATCH OUT!", 0.7)
+		if gap <= 2.0:
+			_end_run()
+
+func _activate_powerup(kind: String) -> void:
+	AudioManager.play_sfx("sfx_powerup")
+	match kind:
+		"magnet": powerups["Magnet"] = 12.0
+		"shield": powerups["Shield"] = 1.0
+		"boost":
+			powerups["Boost"] = 12.0
+			player.jump_scale = base_jump_scale * 1.35
+			player.force_jump()
+		"double": powerups["Double"] = 12.0
+		"slow": powerups["Slow"] = 8.0
+	hud.big_message(kind.to_upper() + "!", 0.8)
+
+func toggle_pause() -> void:
+	if state == STATE_PLAYING:
+		state = STATE_PAUSED
+		AudioManager.pause_music(true)
+		_show_pause()
+	elif state == STATE_PAUSED:
+		state = STATE_PLAYING
+		AudioManager.pause_music(false)
+		if overlay:
+			overlay.queue_free()
+			overlay = null
+
+func _show_pause() -> void:
+	overlay = Control.new()
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(overlay)
+	var dim := ColorRect.new()
+	dim.color = Color(0.02, 0.02, 0.08, 0.78)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.add_child(dim)
+	var box := VBoxContainer.new()
+	box.set_anchors_preset(Control.PRESET_CENTER)
+	box.custom_minimum_size = Vector2(340, 300)
+	box.add_theme_constant_override("separation", 10)
+	overlay.add_child(box)
+	var t := UIKit.title("PAUSED", 34)
+	box.add_child(t)
+	var resume := UIKit.button("RESUME", Vector2(280, 56), true)
+	resume.pressed.connect(toggle_pause)
+	box.add_child(resume)
+	var restart := UIKit.button("RUN AGAIN")
+	restart.pressed.connect(func(): SceneRouter.goto(SceneRouter.RUNNER))
+	box.add_child(restart)
+	var settings := UIKit.button("SETTINGS")
+	settings.pressed.connect(func(): SceneRouter.goto(SceneRouter.SETTINGS))
+	box.add_child(settings)
+	var menu := UIKit.button("MAIN MENU")
+	menu.pressed.connect(func(): SceneRouter.goto(SceneRouter.MAIN_MENU))
+	box.add_child(menu)
+
+func _end_run() -> void:
+	if state == STATE_OVER:
+		return
+	state = STATE_OVER
+	AudioManager.play_sfx("sfx_finish")
+	var d := int(distance)
+	var newly := GameState.record_run(d, score, coins_run, records, slides, jumps, dodges)
+	_show_game_over(newly)
+
+func _show_game_over(unlocked: Array) -> void:
+	overlay = Control.new()
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(overlay)
+	var dim := ColorRect.new()
+	dim.color = Color(0.02, 0.02, 0.08, 0.82)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.add_child(dim)
+	var box := VBoxContainer.new()
+	box.set_anchors_preset(Control.PRESET_CENTER)
+	box.custom_minimum_size = Vector2(380, 520)
+	box.add_theme_constant_override("separation", 8)
+	overlay.add_child(box)
+	box.add_child(UIKit.title("RUN COMPLETE", 30))
+	var p := UIKit.panel(Vector2(360, 210))
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 5)
+	p.add_child(v)
+	v.add_child(UIKit.label("DISTANCE   %d m" % int(distance), 22, UIKit.CREAM))
+	v.add_child(UIKit.label("SCORE   %d" % score, 22, UIKit.GOLD))
+	v.add_child(UIKit.label("COINS   %d" % coins_run, 22, UIKit.GOLD))
+	v.add_child(UIKit.label("RECORDS   %d" % records, 20, UIKit.TEAL))
+	v.add_child(UIKit.label("BEST   %d m" % GameState.get_stat("best_distance"), 20, UIKit.TEAL))
+	box.add_child(p)
+	if unlocked.size() > 0:
+		box.add_child(UIKit.label("ACHIEVEMENT: " + str(unlocked[0]["name"]), 18, UIKit.GOLD))
+	var again := UIKit.button("RUN AGAIN", Vector2(300, 56), true)
+	again.pressed.connect(func(): SceneRouter.goto(SceneRouter.RUNNER))
+	box.add_child(again)
+	var shop := UIKit.button("SHOP")
+	shop.pressed.connect(func(): SceneRouter.goto(SceneRouter.SHOP))
+	box.add_child(shop)
+	var menu := UIKit.button("MAIN MENU")
+	menu.pressed.connect(func(): SceneRouter.goto(SceneRouter.MAIN_MENU))
+	box.add_child(menu)
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		var t := event as InputEventScreenTouch
+		if t.pressed:
+			_touch_start = t.position
+			_touch_index = t.index
+		elif t.index == _touch_index and state == STATE_PLAYING:
+			var d := t.position - _touch_start
+			if absf(d.x) > 32.0 and absf(d.x) > absf(d.y):
+				player.move_lane(-1 if d.x < 0 else 1)
+			elif d.y < -32.0:
+				player.jump()
+			elif d.y > 32.0:
+				player.slide()
+			else:
+				var w: float = get_viewport().get_visible_rect().size.x
+				if t.position.x < w * 0.34:
+					player.move_lane(-1)
+				elif t.position.x > w * 0.66:
+					player.move_lane(1)
+				else:
+					player.jump()
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		var k := (event as InputEventKey).keycode
+		if k == KEY_ESCAPE or k == KEY_P:
+			toggle_pause()
+			return
+		if state != STATE_PLAYING:
+			return
+		if k == KEY_LEFT or k == KEY_A:
+			player.move_lane(-1)
+		elif k == KEY_RIGHT or k == KEY_D:
+			player.move_lane(1)
+		elif k == KEY_UP or k == KEY_W or k == KEY_SPACE:
+			player.jump()
+		elif k == KEY_DOWN or k == KEY_S:
+			player.slide()
