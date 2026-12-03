@@ -118,7 +118,10 @@ func _test_updates() -> void:
 	check(uc._is_newer("1.0.1", "1.0.0"), "version comparison patch")
 	check(uc._is_newer("1.1.0", "1.0.9"), "version comparison minor")
 	check(not uc._is_newer("1.0.0", "1.0.0"), "equal versions")
-	var apk_path := "res://release/BachurRun-v1.0.0.apk"
+	var vf := FileAccess.open("res://version.json", FileAccess.READ)
+	var vd: Dictionary = JSON.parse_string(vf.get_as_text())
+	vf.close()
+	var apk_path := "res://release/BachurRun-v%s.apk" % str(vd["version"])
 	if FileAccess.file_exists(apk_path):
 		var f := FileAccess.open(apk_path, FileAccess.READ)
 		var data := f.get_buffer(f.get_length())

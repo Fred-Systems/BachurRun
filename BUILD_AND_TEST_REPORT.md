@@ -1,73 +1,80 @@
-# Build and test report — Bachur Run v1.0.0
+# Build and test report — Bachur Run v1.0.1
 
 Build date: 2026-12-03
 Engine: Godot 4.7.2-stable (official arm64 Linux build), GL Compatibility renderer
-Toolchain: OpenJDK 21, Android SDK platforms 34–37, build-tools 34.0.0/35.0.0, apksigner, JKS keystore
+Toolchain: OpenJDK 21, Android SDK, apksigner, permanent JKS keystore
 Repository: https://github.com/Fred-Systems/BachurRun
-Release: https://github.com/Fred-Systems/BachurRun/releases/tag/v1.0.0
+Release: https://github.com/Fred-Systems/BachurRun/releases/tag/v1.0.1
+
+## What changed in v1.0.1
+
+- Fixed track gaps behind the player: ground tiles now extend behind the camera and recycle only after passing it; street props recycle on a matching cycle.
+- Moved the chasing rabbi BEHIND the player, reframed the camera, and animate the chaser's limbs.
+- Added frequent, detailed moving Mitzvah Tanks that change lanes, with rotating wheels, windows, lights and a gold star sign; guaranteed one every four spawn patterns.
+- Speed now ramps clearly with distance AND score (14 → up to 38 units/s), with FOV push and speed-line effects.
+- Rebuilt characters, buildings, shop signs, benches, lamps, trees, obstacles and collectibles with far more geometry and detail; added a second fill light and deeper fog.
+- Rebuilt the animated splash with glowing logo, drifting particles and smooth transitions.
+- Rebuilt menus with responsive full-screen containers and scroll views; every screen's Back button now returns to the menu and Android's Back key no longer exits the game.
+- Replaced all artwork with more detailed original art, including a safe-zone adaptive launcher icon (no more cropped icon).
+- Replaced all music with richer original arrangements (24 s menu and run themes, 18 s shop/event themes) and added an in-game MUSIC & AUDIO CREDITS screen.
+- All progress and saves remain local; the permanent signing key is unchanged.
 
 ## Deliverables
 
-- `release/BachurRun-v1.0.0.apk` — signed release APK
+- `release/BachurRun-v1.0.1.apk` — signed release APK
+- `release/BachurRun-v1.0.0.apk` — original signed release (still available)
 - Complete Godot source project, original art/audio generators and generated assets
-- Animated splash screen, original logo and launcher icon sizes 48–512
 - `scripts/release.sh` — automatic version bump, build, sign, verify, tag and publish
 - Permanent signing key stored outside the repository (see SIGNING_BACKUP.md)
 
-## APK verification
+## APK verification (v1.0.1)
 
 | Check | Result |
 | --- | --- |
 | Package ID `com.fredsystems.bachurrun` | PASS |
-| Version name `1.0.0` / version code `10000` | PASS |
-| Certificate SHA-256 fingerprint | PASS |
+| Version name `1.0.1` / version code `10001` | PASS |
+| Certificate SHA-256 fingerprint `510D…023C` (unchanged from v1.0.0) | PASS |
 | apksigner v2 and v3 scheme verification | PASS |
 | ZIP integrity and 4-byte `.so` alignment | PASS |
 | INTERNET, VIBRATE, REQUEST_INSTALL_PACKAGES permissions | PASS |
-| Game data present in APK | PASS |
-| SHA-256 of signed APK | `9bcf7f873cb212a0f84eb31cb846a3eaa5098226c5536820bf41912ac055bc20` |
-
-Godot intentionally exports an unsigned APK (it reports a missing release keystore warning);
-`scripts/release.sh` then signs that APK with the permanent key using apksigner and verifies
-the result. No private key material is written into the repository or export preset.
+| Adaptive launcher icon resources and credits script present | PASS |
+| SHA-256 of signed APK | `9c161f7a26bfd2c51b363ca92672a37b665b9bafa94459a88b93aa67181d71b1` |
+| Size | 30,442,369 bytes |
+| GitHub release asset digest | identical SHA-256 (verified via GitHub API) |
 
 ## Automated tests
 
-`godot --headless --path . --script res://game/tests/test_core.gd`
+`godot --headless --path . --script res://game/tests/test_core.gd` — 43/43 checks passed.
 
-41/41 checks passed, covering:
+New checks include frequent vehicle spawning, ground coverage behind the camera, and APK
+certificate/package parsing against the current release APK.
 
-- 14 unique characters, four neighborhoods, upgrades, missions and achievements
-- Save/load round trip, coin spending, unlocks, daily reward, records and achievements
-- Lane movement, jump physics, slide timing and landing
-- Track recycling, pattern spawning, collectible/hazard events and bounded entity count
-- Neighborhood switching, version comparison and all asset presence checks
-- APK certificate parsing, package-ID parsing and certificate fingerprint matching (when the built APK is present)
+Scene smoke tests: splash, main menu, character select, shop, missions, achievements,
+settings and runner all instantiate and run headless without script errors; the runner scene
+was exercised for 500 frames. Build verification via `tools/verify_apk.py` reports
+`all_passed: true`.
 
-Scene smoke tests: `splash`, `main_menu`, `character_select`, `shop`, `missions`,
-`achievements`, `settings`, `runner` — all instantiate and run headless without script errors;
-the runner scene was exercised for 500 frames.
+## In-app update path
 
-Build verification: `tools/verify_apk.py` reports `all_passed: true`.
+v1.0.1 is a real newer release, so a v1.0.0 install will see it through Settings → Check for
+Updates. The checker compares versions from `https://api.github.com/repos/Fred-Systems/BachurRun/releases/latest`,
+shows notes and size, and verifies SHA-256 digest, file size, package ID, version name and
+the baked signing-certificate fingerprint before opening Android's installer. The live GitHub
+digest for `BachurRun-v1.0.1.apk` matches the locally signed APK. A physical tap-through of
+the Android install confirmation remains outstanding because no device is available.
 
 ## Duoqin F21 Pro
 
-Physical device testing was NOT possible: no device or `adb` connection was available in the
-build environment. The game is configured for compact portrait screens (480x854 reference
-viewport, large touch targets, 17–22 px labels), uses the GLES compatibility renderer, starts
-in the 30 FPS low profile and avoids Vulkan-dependent features. Physical testing on the
-Duoqin F21 Pro remains outstanding.
+Physical device testing was NOT possible: no device or adb connection was available. The
+build targets compact portrait, GLES compatibility, 30 FPS low profile and large touch
+targets; physical testing on the Duoqin F21 Pro remains outstanding.
 
 ## Limitations
 
-- AAB was attempted but not produced. Godot 4.7 requires a Gradle build for AAB; the Android
-  build template plus Gradle cache exceeded the available disk space in this environment.
-  The signed APK is complete and installable.
-- AI image/model generation tools and Blender were unavailable. All artwork is original and
-  procedurally generated with Pillow; all 3D models are original low-poly meshes generated in
-  GDScript. Audio is original synthesized WAV music/SFX.
-- The in-app update checker was verified for version comparison, APK parsing and certificate
-  checks against the v1.0.0 APK. A live end-to-end download of a future release cannot be
-  tested until a v1.0.1 release exists.
-- Android install confirmation is intentionally left to the Android system; the app opens the
-  installer and never attempts a silent install.
+- AAB is still not produced: Godot requires a Gradle build for AAB and its template/cache
+  exceeded available disk space in this environment. The signed APK is complete.
+- No Blender or AI image-generation tool was available; artwork is original Pillow-generated
+  and 3D models are original low-poly meshes generated in GDScript.
+- No third-party soundtrack was used: a CC BY source was license-verified but only offered
+  MP3, which cannot be decoded with the available stdlib-only toolchain. The menu and game
+  music are richer original synthesized compositions, credited in Settings.
