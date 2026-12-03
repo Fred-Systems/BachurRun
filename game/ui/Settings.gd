@@ -5,7 +5,7 @@ func _ready() -> void:
 	UIKit.background(self, 0.55)
 	var back := UIKit.top_bar(self, "SETTINGS")
 	back.pressed.connect(func(): SceneRouter.goto(SceneRouter.MAIN_MENU))
-	var scroll := UIKit.content_scroll(self, 96.0, 12.0)
+	var scroll := UIKit.content_scroll(self, 104.0, 14.0)
 	var v := VBoxContainer.new()
 	v.custom_minimum_size = Vector2(420, 0)
 	v.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

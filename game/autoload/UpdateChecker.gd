@@ -14,6 +14,7 @@ var _dialog_label: Label
 var _dialog_progress: ProgressBar
 var _pending_asset: Dictionary = {}
 var _pending_version: String = ""
+var forced_local_version: String = ""
 
 func _process(delta: float) -> void:
 	if not _downloading or _dialog_progress == null:
@@ -29,6 +30,8 @@ func _process(delta: float) -> void:
 		f.close()
 
 func _local_version() -> String:
+	if not forced_local_version.is_empty():
+		return forced_local_version
 	var f := FileAccess.open("res://version.json", FileAccess.READ)
 	if f == null:
 		return "1.0.0"
@@ -63,6 +66,7 @@ func check() -> void:
 	_busy = true
 	_show_dialog("CHECKING FOR UPDATES", "Contacting GitHub Releases...", [], true)
 	var req := HTTPRequest.new()
+	req.timeout = 20.0
 	add_child(req)
 	var err := req.request(API_URL, ["User-Agent: BachurRun-UpdateClient", "Accept: application/vnd.github+json"], HTTPClient.METHOD_GET)
 	if err != OK:
@@ -72,11 +76,15 @@ func check() -> void:
 		return
 	var result: Array = await req.request_completed
 	req.queue_free()
-	if result.is_empty() or int(result[1]) != 200:
-		_show_offline()
+	if result.is_empty():
+		_show_message("NO RESPONSE", "The update server did not answer.", [{"text": "RETRY", "action": "retry", "gold": true}, {"text": "CLOSE", "action": "close"}])
 		_busy = false
 		return
-	var parsed: Variant = JSON.parse_string(str(result[3]))
+	if int(result[1]) != 200:
+		_show_message("UPDATE CHECK FAILED", "GitHub returned HTTP %d. The game still works offline." % int(result[1]), [{"text": "RETRY", "action": "retry", "gold": true}, {"text": "CLOSE", "action": "close"}])
+		_busy = false
+		return
+	var parsed: Variant = JSON.parse_string(result[3].get_string_from_utf8())
 	if not parsed is Dictionary:
 		_show_message("UPDATE CHECK", "Unexpected response from the update server.", [{"text": "CLOSE", "action": "close"}])
 		_busy = false
@@ -127,6 +135,7 @@ func _download() -> void:
 	_downloading = true
 	_show_dialog("DOWNLOADING UPDATE", "Downloading Bachur Run v%s..." % _pending_version, [], true)
 	var req := HTTPRequest.new()
+	req.timeout = 120.0
 	add_child(req)
 	req.download_file = ProjectSettings.globalize_path(_download_path)
 	var url := str(_pending_asset.get("browser_download_url", ""))
@@ -163,7 +172,10 @@ func _verify_and_prompt() -> void:
 		_fail("Download size mismatch.")
 		return
 	var expected_digest := str(_pending_asset.get("digest", "")).trim_prefix("sha256:").to_lower()
-	if not expected_digest.is_empty() and digest != expected_digest:
+	if expected_digest.is_empty():
+		_fail("This release has no published checksum, so the APK cannot be verified.")
+		return
+	if digest != expected_digest:
 		_fail("SHA-256 checksum mismatch. The download may be corrupted.")
 		return
 	var zip := ZIPReader.new()
@@ -418,3 +430,11 @@ func _close_dialog() -> void:
 	_dialog_label = null
 	_dialog_progress = null
 
+
+func debug_state() -> Dictionary:
+	return {
+		"busy": _busy,
+		"downloading": _downloading,
+		"local_version": _local_version(),
+		"message": _dialog_label.text if _dialog_label != null else ""
+	}

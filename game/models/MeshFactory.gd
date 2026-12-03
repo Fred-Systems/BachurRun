@@ -13,6 +13,11 @@ static func material() -> StandardMaterial3D:
 		_material.roughness = 0.72
 		_material.metallic = 0.12
 		_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		if ResourceLoader.exists("res://assets/textures/detail_albedo.png"):
+			_material.albedo_texture = load("res://assets/textures/detail_albedo.png")
+			_material.normal_texture = load("res://assets/textures/detail_normal.png")
+			_material.uv1_scale = Vector3(2.2, 2.2, 2.2)
+			_material.normal_scale = 0.35
 	return _material
 
 static func glow_material() -> StandardMaterial3D:
@@ -30,7 +35,7 @@ static func _mi(g: GeoBuilder, glow: bool = false) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	m.mesh = g.commit()
 	m.material_override = glow_material() if glow else material()
-	m.cast_shadow = 0
+	m.cast_shadow = 1 if glow == false else 0
 	return m
 
 static func _star(g: GeoBuilder, center: Vector3, size: float, color: Color) -> void:
@@ -60,7 +65,7 @@ static func make_character(id: int, rabbi: bool = false, outfit: Dictionary = {}
 	body.box(Vector3(0, 0.94, 0), Vector3(0.66, 0.78, 0.42), coat)
 	body.box(Vector3(-0.2, 0.56, -0.05), Vector3(0.24, 0.44, 0.36), coat * 0.88)
 	body.box(Vector3(0.2, 0.56, -0.05), Vector3(0.24, 0.44, 0.36), coat * 0.88)
-	body.box(Vector3(0, 0.58, 0), Vector3(0.7, 0.11, 0.45), Color(0.09, 0.09, 0.13))
+	body.bevel_box(Vector3(0, 0.58, 0), Vector3(0.7, 0.11, 0.45), 0.025, Color(0.09, 0.09, 0.13))
 	body.box(Vector3(0, 0.58, 0.24), Vector3(0.13, 0.13, 0.04), trim)
 	body.box(Vector3(-0.1, 1.2, 0.22), Vector3(0.17, 0.42, 0.04), Color(0.95, 0.93, 0.86))
 	body.box(Vector3(0.1, 1.2, 0.22), Vector3(0.17, 0.42, 0.04), Color(0.95, 0.93, 0.86))
@@ -90,6 +95,13 @@ static func make_character(id: int, rabbi: bool = false, outfit: Dictionary = {}
 			body.box(Vector3((float(i) - 1.0) * 0.1, 1.34, 0.26), Vector3(0.025, 0.18, 0.025), beard_col)
 	for side in [-1, 1]:
 		body.sphere(Vector3(side * 0.22, 1.53, 0.06), 0.055, 4, 7, hair, Vector3(0.7, 1.6, 1.0))
+	body.sphere(Vector3(0, 1.58, -0.17), 0.22, 5, 9, hair, Vector3(1, 1, 0.55))
+	body.box(Vector3(0, 1.08, -0.22), Vector3(0.5, 0.62, 0.04), coat * 1.08)
+	body.box(Vector3(0, 1.38, -0.23), Vector3(0.52, 0.07, 0.05), trim * 1.05)
+	body.box(Vector3(0, 0.62, -0.23), Vector3(0.6, 0.09, 0.05), trim * 0.85)
+	for side in [-1, 1]:
+		body.box(Vector3(side * 0.19, 0.44, -0.25), Vector3(0.04, 0.5, 0.04), trim)
+		body.box(Vector3(side * 0.19, 0.44, -0.27), Vector3(0.09, 0.05, 0.05), trim * 0.9)
 	var hat: int = int(c["hat"])
 	if rabbi:
 		hat = 0
@@ -261,7 +273,7 @@ static func make_vehicle(accent: Color = Color(1, 0.8, 0.3)) -> MeshInstance3D:
 	var g := GeoBuilder.new()
 	var blue := Color(0.09, 0.29, 0.5)
 	var gold: Color = accent
-	g.box(Vector3(0, 1.05, 0), Vector3(2.0, 1.45, 3.6), blue)
+	g.bevel_box(Vector3(0, 1.05, 0), Vector3(2.0, 1.45, 3.6), 0.12, blue)
 	g.box(Vector3(0, 1.82, 0), Vector3(2.1, 0.16, 3.75), gold)
 	g.box(Vector3(0, 1.95, -0.3), Vector3(1.75, 0.5, 1.5), blue * 0.8)
 	g.box(Vector3(0, 1.95, 1.15), Vector3(1.75, 0.35, 0.9), gold * 0.8)
@@ -331,3 +343,45 @@ static func make_powerup(kind: String) -> MeshInstance3D:
 	g.cylinder(Vector3(0, 0.45, 0), 0.52, 0.06, 14, Color(1, 1, 1, 0))
 	_star(g, Vector3(0, 0.45, 0.36), 0.22, Color(1, 1, 1))
 	return _mi(g, true)
+
+static func make_bus(accent: Color = Color(1, 0.8, 0.3)) -> MeshInstance3D:
+	var g := GeoBuilder.new()
+	var cream := Color(0.92, 0.89, 0.78)
+	var gold: Color = accent
+	var glass := Color(0.35, 0.62, 0.82)
+	g.bevel_box(Vector3(0, 1.55, 0), Vector3(2.45, 2.7, 8.2), 0.18, cream)
+	g.box(Vector3(0, 0.45, 0), Vector3(2.5, 0.35, 8.3), Color(0.18, 0.2, 0.26))
+	g.box(Vector3(0, 2.62, 0), Vector3(2.5, 0.16, 8.3), gold)
+	g.box(Vector3(0, 1.2, 0), Vector3(2.5, 0.18, 8.35), gold)
+	g.box(Vector3(1.24, 1.85, 0), Vector3(0.05, 0.85, 7.5), glass)
+	g.box(Vector3(-1.24, 1.85, 0), Vector3(0.05, 0.85, 7.5), glass)
+	for i in range(7):
+		var z: float = -3.2 + float(i) * 1.05
+		g.box(Vector3(1.27, 1.85, z), Vector3(0.04, 0.9, 0.06), cream)
+		g.box(Vector3(-1.27, 1.85, z), Vector3(0.04, 0.9, 0.06), cream)
+	g.box(Vector3(1.25, 1.2, 3.0), Vector3(0.05, 1.25, 1.1), Color(0.16, 0.22, 0.3))
+	g.box(Vector3(1.28, 1.2, 3.0), Vector3(0.03, 1.0, 0.9), glass)
+	g.box(Vector3(0, 2.15, 4.14), Vector3(1.9, 0.38, 0.06), Color(0.08, 0.18, 0.3))
+	_star(g, Vector3(-0.6, 2.15, 4.2), 0.24, gold)
+	for i in range(3):
+		g.box(Vector3(0.15 + float(i) * 0.22, 2.15, 4.2), Vector3(0.1, 0.25, 0.04), gold)
+	for side in [-1, 1]:
+		g.box(Vector3(side * 0.85, 0.78, 4.16), Vector3(0.42, 0.22, 0.08), Color(1, 0.97, 0.78))
+		g.box(Vector3(side * 0.85, 0.78, -4.16), Vector3(0.34, 0.18, 0.08), Color(0.9, 0.2, 0.15))
+	g.box(Vector3(0, 0.35, 4.2), Vector3(2.3, 0.14, 0.16), Color(0.6, 0.62, 0.68))
+	g.box(Vector3(0, 0.35, -4.2), Vector3(2.3, 0.14, 0.16), Color(0.6, 0.62, 0.68))
+	g.box(Vector3(0, 2.72, 0), Vector3(1.4, 0.08, 4.2), gold)
+	var body := _mi(g)
+	var wheels: Array = []
+	for x in [-1.2, 1.2]:
+		for z in [-2.8, 2.8]:
+			var wg := GeoBuilder.new()
+			wg.cylinder(Vector3.ZERO, 0.5, 0.22, 10, Color(0.07, 0.07, 0.09))
+			wg.cylinder(Vector3.ZERO, 0.24, 0.24, 9, Color(0.75, 0.77, 0.8))
+			var w := _mi(wg)
+			w.position = Vector3(x, 0.5, z)
+			w.rotation.z = PI * 0.5
+			body.add_child(w)
+			wheels.append(w)
+	body.set_meta("wheels", wheels)
+	return body

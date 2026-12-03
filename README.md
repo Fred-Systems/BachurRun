@@ -7,6 +7,8 @@ A premium, fully offline 3D Jewish-themed endless runner built with Godot 4.7.2 
 - Rabbis chase the player; Mitzvah Tanks and other obstacles move across lanes
 - Four neighborhoods: Crown Heights, Boro Park, Lakewood and Jerusalem
 - Gold coins, music records, prizes, power-ups, character shop, outfits, upgrades
+- Opposite-direction buses: jump onto a moving bus and ride it for 2x score
+- Near-miss combo multiplier and on-bus bonus
 - Missions, achievements, daily rewards, personal records and holiday events
 - Animated splash, original logo, app icons, original synthesized music and SFX
 - Optional GitHub Releases update checker; everything else works with no internet
@@ -56,7 +58,7 @@ object), so the project has no external asset dependency and stays small on devi
 
 ## Controls
 
-Swipe left/right to change lanes, swipe up or tap center to jump, swipe down to slide.
+Swipe left/right to change lanes, swipe up or tap center to jump, swipe down to slide. Time a jump to land on a passing bus and run along its roof.
 Keyboard: arrows/WASD to move, Space/Up to jump, Down to slide, Esc/P to pause.
 
 ## Low-end optimization

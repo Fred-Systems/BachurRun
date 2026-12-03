@@ -135,6 +135,9 @@ static func progress(value: int, maximum: int, width: int = 240) -> ProgressBar:
 static func top_bar(root: Control, title_text: String, back_text: String = "BACK") -> Button:
 	var bar := HBoxContainer.new()
 	bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	bar.offset_left = 8.0
+	bar.offset_right = -8.0
+	bar.offset_top = 4.0
 	bar.custom_minimum_size = Vector2(0, 60)
 	bar.add_theme_constant_override("separation", 8)
 	root.add_child(bar)

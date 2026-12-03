@@ -67,6 +67,7 @@ func _test_player() -> void:
 	root.add_child(p)
 	p.setup(CharacterDefs.get_character(1), CharacterDefs.get_outfit(1), 0)
 	check(p.avatar != null and p.avatar.get_child_count() > 0, "character mesh builds")
+	check(absf(p.avatar.rotation.y - PI) < 0.01, "character faces away from camera")
 	p.move_lane(1)
 	check(p.lane == 2, "lane move right")
 	p.move_lane(1)
@@ -110,6 +111,18 @@ func _test_world() -> void:
 	for tile in t.ground_tiles:
 		max_tile_z = maxf(max_tile_z, tile.position.z + 12.5)
 	check(max_tile_z >= 12.0, "ground extends behind the camera")
+	t._spawn_bus(0.0, 1)
+	var bus_events: Array = t.update(0.016, 14.0, 0.0, 2.5, false, 0.0, -1.0)
+	var landed := false
+	for ev in bus_events:
+		if str(ev.get("event", "")) == "land_bus":
+			landed = true
+	check(landed, "bus can be landed on from a jump")
+	var bus_riding := false
+	for e in t.entities:
+		if str(e["type"]) == "bus" and bool(e.get("riding", false)):
+			bus_riding = true
+	check(bus_riding, "player rides the bus")
 	t.apply_neighborhood(CharacterDefs.NEIGHBORHOODS[1])
 	check(str(t.hood["name"]) == "Boro Park", "neighborhood swap")
 	t.queue_free()

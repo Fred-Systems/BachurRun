@@ -8,6 +8,7 @@ const GROUND_COUNT := 8
 const TILE_LENGTH := 25.0
 const PROP_COUNT := 30
 const PROP_SPACING := 7.0
+const BUS_ROOF := 2.5
 
 var ground_tiles: Array[MeshInstance3D] = []
 var props: Array[Dictionary] = []
@@ -121,8 +122,22 @@ func _spawn_vehicle(z: float) -> void:
 		e2["drift_timer"] = rng.randf_range(0.6, 1.4)
 		e2["wheels"] = e2["node"].get_meta("wheels", [])
 
+func _spawn_bus(z: float, forced_lane: int = -1) -> void:
+	var lane: int = forced_lane if forced_lane >= 0 else rng.randi() % 3
+	var node := MeshFactory.make_bus(hood["accent"])
+	var e := _add_entity(node, "bus", lane, z)
+	e["roof_y"] = BUS_ROOF
+	e["x"] = LANE_X[lane]
+	e["ride_time"] = 0.0
+	e["riding"] = false
+	e["wheels"] = node.get_meta("wheels", [])
+	_coin_line(lane, z - 4.0, 6, BUS_ROOF + 0.6)
+
 func _spawn_pattern(z: float) -> void:
 	pattern_count += 1
+	if pattern_count % 6 == 0:
+		_spawn_bus(z)
+		return
 	if pattern_count % 4 == 0:
 		_spawn_vehicle(z)
 		return
@@ -140,8 +155,10 @@ func _spawn_pattern(z: float) -> void:
 		var e := _add_entity(MeshFactory.make_obstacle(obs, hood["accent"]), "obstacle", lane, z)
 		e["variant"] = obs
 		_arc(lane, z - 1.0, 6)
-	elif roll < 70:
+	elif roll < 68:
 		_spawn_vehicle(z)
+	elif roll < 76:
+		_spawn_bus(z)
 	elif roll < 80:
 		_add_entity(MeshFactory.make_record(), "record", lane, z, 1.0)
 		_coin_line(lane, z - 2.0, 4)
@@ -155,7 +172,7 @@ func _spawn_pattern(z: float) -> void:
 		e["powerup"] = kind
 		_coin_line(lane, z - 3.0, 3)
 
-func update(delta: float, speed: float, player_x: float, player_y: float, sliding: bool, magnet_radius: float) -> Array:
+func update(delta: float, speed: float, player_x: float, player_y: float, sliding: bool, magnet_radius: float, player_vy: float = 0.0) -> Array:
 	var events: Array = []
 	var move := speed * delta
 	spin += delta * 4.5
@@ -180,7 +197,21 @@ func update(delta: float, speed: float, player_x: float, player_y: float, slidin
 		var node: Node3D = e["node"]
 		e["z"] += move
 		node.position.z = e["z"]
-		if e["type"] == "vehicle":
+		if e["type"] == "bus":
+			if bool(e.get("riding", false)):
+				e["z"] = 0.0
+				node.position.z = 0.0
+				e["ride_time"] = float(e.get("ride_time", 0.0)) - delta
+				if float(e["ride_time"]) <= 0.0:
+					e["riding"] = false
+					events.append({"event": "bus_end"})
+			else:
+				e["z"] += move * 1.45
+				node.position.z = e["z"]
+			for w in e.get("wheels", []):
+				if w is MeshInstance3D:
+					w.rotate_z(delta * 6.0)
+		elif e["type"] == "vehicle":
 			var x: float = float(e.get("x", node.position.x))
 			e["drift_timer"] = float(e.get("drift_timer", 0.0)) - delta
 			var target_lane: int = int(e["lane"])
@@ -209,6 +240,13 @@ func update(delta: float, speed: float, player_x: float, player_y: float, slidin
 				node.position.x = lerpf(node.position.x, player_x, delta * 7.0)
 				node.position.z = lerpf(node.position.z, 0.0, delta * 3.5)
 				e["z"] = node.position.z
+		if e["type"] == "bus" and not bool(e.get("riding", false)) and not bool(e["hit"]):
+			var roof: float = float(e.get("roof_y", BUS_ROOF))
+			if absf(e["z"]) < 4.0 and absf(node.position.x - player_x) < 1.15 and player_vy <= 0.0 and player_y >= roof - 0.35:
+				e["riding"] = true
+				e["ride_time"] = 5.0
+				e["hit"] = true
+				events.append({"event": "land_bus", "bus": e})
 		if not bool(e["hit"]) and absf(e["z"]) < 1.1:
 			var dx: float = absf(node.position.x - player_x)
 			if dx < 1.05:
@@ -227,6 +265,8 @@ func update(delta: float, speed: float, player_x: float, player_y: float, slidin
 							safe = sliding
 					elif e["type"] == "vehicle":
 						safe = player_y > 1.9
+					elif e["type"] == "bus":
+						safe = player_y >= float(e.get("roof_y", BUS_ROOF)) - 0.35
 					if safe:
 						if not bool(e["avoided"]):
 							e["avoided"] = true

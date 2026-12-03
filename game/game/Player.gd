@@ -16,6 +16,7 @@ var slide_timer: float = 0.0
 var invuln: float = 0.0
 var jump_scale: float = 1.0
 var run_time: float = 0.0
+var on_bus: Dictionary = {}
 var avatar: Node3D
 var _arm_l: MeshInstance3D
 var _arm_r: MeshInstance3D
@@ -26,6 +27,7 @@ func setup(character: Dictionary, outfit: Dictionary, jump_level: int) -> void:
 	for child in get_children():
 		child.queue_free()
 	avatar = MeshFactory.make_character(int(character["id"]), false, outfit)
+	avatar.rotation.y = PI
 	add_child(avatar)
 	_arm_l = avatar.get_meta("arm_l")
 	_arm_r = avatar.get_meta("arm_r")
@@ -39,6 +41,7 @@ func setup(character: Dictionary, outfit: Dictionary, jump_level: int) -> void:
 	sliding = false
 	slide_timer = 0.0
 	invuln = 0.0
+	on_bus = {}
 	position = Vector3(target_x, 0, 0)
 
 func move_lane(dir: int) -> void:
@@ -49,7 +52,7 @@ func move_lane(dir: int) -> void:
 
 func jump() -> void:
 	if y <= 0.01 and not sliding:
-		vy = 8.4 * jump_scale
+		vy = 10.6 * jump_scale
 		y = 0.02
 		jumped.emit()
 
@@ -77,7 +80,10 @@ func get_y() -> float:
 
 func update(delta: float, speed_factor: float) -> void:
 	position.x = lerpf(position.x, target_x, clampf(delta * 12.0, 0.0, 1.0))
-	if y > 0.0 or vy > 0.0:
+	if not on_bus.is_empty():
+		y = float(on_bus.get("roof_y", y))
+		vy = 0.0
+	elif y > 0.0 or vy > 0.0:
 		vy -= 21.0 * delta
 		y += vy * delta
 		if y <= 0.0:

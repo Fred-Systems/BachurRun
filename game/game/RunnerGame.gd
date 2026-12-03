@@ -22,6 +22,8 @@ var records: int = 0
 var slides: int = 0
 var jumps: int = 0
 var dodges: int = 0
+var combo: int = 0
+var on_bus: Dictionary = {}
 var speed: float = 14.0
 var gap: float = 7.0
 var countdown: float = 1.6
@@ -58,6 +60,11 @@ func _build_world() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.light_energy = 1.35
 	sun.rotation = Vector3(-0.72, -0.55, 0.0)
+	var gfx := int(GameState.get_setting("graphics"))
+	if gfx >= 1:
+		sun.shadow_enabled = true
+		sun.shadow_map_size = 1024 if gfx == 1 else 2048
+		sun.directional_shadow_max_distance = 55.0
 	add_child(sun)
 	var fill := DirectionalLight3D.new()
 	fill.light_energy = 0.45
@@ -80,9 +87,27 @@ func _build_player() -> void:
 	add_child(player)
 	player.setup(GameState.get_selected_character(), GameState.get_selected_outfit(), GameState.get_upgrade_level("jump"))
 	base_jump_scale = player.jump_scale
+	var dust := CPUParticles3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.16, 0.16)
+	dust.mesh = quad
+	dust.amount = 24
+	dust.lifetime = 0.55
+	dust.direction = Vector3.UP
+	dust.spread = 0.7
+	dust.initial_velocity_min = 0.4
+	dust.initial_velocity_max = 1.6
+	dust.gravity = Vector3(0, 1.2, 0)
+	dust.scale_amount_min = 0.5
+	dust.scale_amount_max = 1.4
+	dust.color = Color(0.85, 0.78, 0.62, 0.45)
+	dust.emitting = true
+	dust.position = Vector3(0, 0.08, 0.1)
+	player.add_child(dust)
 	player.jumped.connect(func(): jumps += 1; AudioManager.play_sfx("sfx_jump"))
 	player.slid.connect(func(): slides += 1; AudioManager.play_sfx("sfx_slide"))
 	chaser = MeshFactory.make_character(8, true, {})
+	chaser.rotation.y = PI
 	add_child(chaser)
 	chaser.position = Vector3(0, -0.3, gap)
 
@@ -110,7 +135,7 @@ func elapsed_step(delta: float) -> void:
 	speed = minf(speed, 38.0)
 	camera.fov = lerpf(camera.fov, clampf(64.0 + (speed - 14.0) * 0.5, 64.0, 79.0), clampf(delta * 1.4, 0.0, 1.0))
 	distance += speed * delta * 0.42
-	score = int(distance * 10.0 * (1.0 + 0.1 * float(GameState.get_upgrade_level("score"))))
+	score = int(distance * 10.0 * (1.0 + 0.1 * float(GameState.get_upgrade_level("score"))) * (1.0 + minf(float(combo) * 0.02, 1.0)) * (2.0 if not on_bus.is_empty() else 1.0))
 	track.difficulty = clampf(distance / 6000.0, 0.0, 1.0)
 	var hood := CharacterDefs.get_neighborhood(int(distance))
 	if hood["id"] != current_hood["id"]:
@@ -120,10 +145,15 @@ func elapsed_step(delta: float) -> void:
 		world_env.environment.fog_light_color = hood["sky"]
 		hud.big_message("Welcome to " + str(hood["name"]) + "!", 1.4)
 		AudioManager.play_sfx("sfx_unlock")
+	if not on_bus.is_empty():
+		player.on_bus = on_bus
+		player.y = float(on_bus.get("roof_y", 2.5))
+		player.position.y = player.y
+		player.vy = 0.0
 	var magnet_radius := 0.0
-	if powerups["Magnet"] > 0.0:
-		magnet_radius = 14.0 + float(GameState.get_upgrade_level("magnet")) * 6.0
-	var events: Array = track.update(delta, speed, player.get_x(), player.get_y(), player.sliding, magnet_radius)
+	if powerups["Magnet"] > 0.0 or not on_bus.is_empty():
+		magnet_radius = 16.0 + float(GameState.get_upgrade_level("magnet")) * 6.0
+	var events: Array = track.update(delta, speed, player.get_x(), player.get_y(), player.sliding, magnet_radius, player.vy)
 	for ev in events:
 		_handle_event(ev)
 	player.update(delta, speed / 13.0)
@@ -144,7 +174,7 @@ func elapsed_step(delta: float) -> void:
 	if gap <= 1.6:
 		_end_run()
 		return
-	hud.update_data(score, coins_run, int(distance), GameState.get_stat("best_distance"), str(holiday["name"]), powerups, gap, speed)
+	hud.update_data(score, coins_run, int(distance), GameState.get_stat("best_distance"), str(holiday["name"]), powerups, gap, speed, combo, not on_bus.is_empty())
 
 func _handle_event(ev: Dictionary) -> void:
 	var kind := str(ev.get("event", ""))
@@ -165,9 +195,22 @@ func _handle_event(ev: Dictionary) -> void:
 			AudioManager.play_sfx("sfx_finish")
 		elif item == "powerup":
 			_activate_powerup(str(ev.get("powerup", "magnet")))
+	elif kind == "land_bus":
+		on_bus = ev.get("bus", {})
+		player.on_bus = on_bus
+		combo += 3
+		AudioManager.play_sfx("sfx_powerup")
+		hud.big_message("ON THE BUS!  2x SCORE", 1.2)
+	elif kind == "bus_end":
+		on_bus = {}
+		player.on_bus = {}
 	elif kind == "dodge":
 		dodges += 1
+		combo += 1
 	elif kind == "hit":
+		combo = 0
+		on_bus = {}
+		player.on_bus = {}
 		if player.is_hit_invulnerable():
 			return
 		if powerups["Shield"] > 0.0:

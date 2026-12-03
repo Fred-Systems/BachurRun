@@ -7,6 +7,7 @@ var lbl_distance: Label
 var lbl_coins: Label
 var lbl_event: Label
 var lbl_power: Label
+var lbl_combo: Label
 var lbl_big: Label
 var warning: ColorRect
 var speed_lines: Array[ColorRect] = []
@@ -42,7 +43,8 @@ func _ready() -> void:
 	btn.position = Vector2(412, 70)
 	btn.pressed.connect(func(): pause_pressed.emit())
 	add_child(btn)
-	lbl_power = _place(UIKit.label("", 17, UIKit.CREAM, HORIZONTAL_ALIGNMENT_LEFT), Vector2(14, 742), Vector2(380, 80))
+	lbl_combo = _place(UIKit.label("", 20, UIKit.GOLD, HORIZONTAL_ALIGNMENT_LEFT), Vector2(14, 718), Vector2(380, 30))
+	lbl_power = _place(UIKit.label("", 17, UIKit.CREAM, HORIZONTAL_ALIGNMENT_LEFT), Vector2(14, 748), Vector2(380, 76))
 	lbl_big = UIKit.label("", 40, UIKit.GOLD)
 	lbl_big.set_anchors_preset(Control.PRESET_CENTER)
 	lbl_big.position = Vector2(0, -80)
@@ -62,7 +64,7 @@ func _place(l: Label, pos: Vector2, size: Vector2) -> Label:
 	add_child(l)
 	return l
 
-func update_data(score: int, coins: int, distance: int, best: int, event_name: String, powers: Dictionary, gap: float, speed_value: float = 14.0) -> void:
+func update_data(score: int, coins: int, distance: int, best: int, event_name: String, powers: Dictionary, gap: float, speed_value: float = 14.0, combo: int = 0, riding_bus: bool = false) -> void:
 	current_speed = speed_value
 	lbl_score.text = "SCORE %d" % score
 	lbl_distance.text = "%d m   BEST %d m" % [distance, best]
@@ -77,6 +79,14 @@ func update_data(score: int, coins: int, distance: int, best: int, event_name: S
 	for p in parts:
 		txt += p + "  "
 	lbl_power.text = txt
+	if riding_bus:
+		lbl_combo.text = "ON THE BUS  2x SCORE"
+		lbl_combo.modulate = Color(0.4, 1.0, 0.7)
+	elif combo > 1:
+		lbl_combo.text = "COMBO x%d   +%d%%" % [combo, mini(combo * 2, 100)]
+		lbl_combo.modulate = UIKit.GOLD
+	else:
+		lbl_combo.text = ""
 	warning.color.a = clampf((7.0 - gap) / 7.0 * 0.28, 0.0, 0.28)
 
 func big_message(text: String, seconds: float = 0.8) -> void:

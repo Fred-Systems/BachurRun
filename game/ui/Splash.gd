@@ -9,6 +9,9 @@ var _bar: ProgressBar
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	UIKit.background(self, 0.1)
+	var vw := get_viewport_rect().size.x
+	var logo_w := mini(430.0, vw - 36.0)
+	var glow_w := mini(520.0, vw - 8.0)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 91
 	for i in range(34):
@@ -27,7 +30,7 @@ func _ready() -> void:
 	_glow.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
 	_glow.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_glow.set_anchors_preset(Control.PRESET_CENTER)
-	_glow.size = Vector2(520, 260)
+	_glow.size = Vector2(glow_w, glow_w * 0.5)
 	_glow.position = Vector2(0, -120)
 	_glow.modulate.a = 0.0
 	_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -37,7 +40,7 @@ func _ready() -> void:
 	_logo.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
 	_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_logo.set_anchors_preset(Control.PRESET_CENTER)
-	_logo.size = Vector2(430, 215)
+	_logo.size = Vector2(logo_w, logo_w * 0.5)
 	_logo.position = Vector2(0, -120)
 	_logo.scale = Vector2(0.55, 0.55)
 	_logo.modulate.a = 0.0
