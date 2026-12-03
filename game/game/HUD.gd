@@ -9,6 +9,8 @@ var lbl_event: Label
 var lbl_power: Label
 var lbl_big: Label
 var warning: ColorRect
+var speed_lines: Array[ColorRect] = []
+var current_speed: float = 14.0
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -18,8 +20,19 @@ func _ready() -> void:
 	warning.set_anchors_preset(Control.PRESET_FULL_RECT)
 	warning.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(warning)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	for i in range(18):
+		var line := ColorRect.new()
+		line.color = Color(1.0, 0.94, 0.72, 0.0)
+		line.size = Vector2(2 + i % 3, 30 + i % 5 * 12)
+		line.position = Vector2(rng.randf_range(10, 470), rng.randf_range(-100, 850))
+		line.rotation = deg_to_rad(rng.randf_range(-8, 8))
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(line)
+		speed_lines.append(line)
 	lbl_score = _place(UIKit.label("SCORE 0", 22, UIKit.CREAM, HORIZONTAL_ALIGNMENT_LEFT), Vector2(14, 10), Vector2(220, 34))
-	lbl_distance = _place(UIKit.label("0 m", 18, UIKit.TEAL, HORIZONTAL_ALIGNMENT_LEFT), Vector2(14, 44), Vector2(200, 30))
+	lbl_distance = _place(UIKit.label("0 m", 18, UIKit.TEAL, HORIZONTAL_ALIGNMENT_LEFT), Vector2(14, 44), Vector2(210, 30))
 	lbl_coins = _place(UIKit.label("0", 22, UIKit.GOLD, HORIZONTAL_ALIGNMENT_RIGHT), Vector2(330, 10), Vector2(135, 34))
 	var coin_icon := UIKit.icon("coin.png", 34)
 	coin_icon.position = Vector2(296, 10)
@@ -35,13 +48,22 @@ func _ready() -> void:
 	lbl_big.position = Vector2(0, -80)
 	add_child(lbl_big)
 
+func _process(delta: float) -> void:
+	var intensity: float = clampf((current_speed - 15.0) / 22.0, 0.0, 1.0)
+	for line in speed_lines:
+		line.position.y += (120.0 + current_speed * 14.0) * delta
+		if line.position.y > 870.0:
+			line.position.y = -80.0
+		line.color.a = intensity * 0.22
+
 func _place(l: Label, pos: Vector2, size: Vector2) -> Label:
 	l.position = pos
 	l.size = size
 	add_child(l)
 	return l
 
-func update_data(score: int, coins: int, distance: int, best: int, event_name: String, powers: Dictionary, gap: float) -> void:
+func update_data(score: int, coins: int, distance: int, best: int, event_name: String, powers: Dictionary, gap: float, speed_value: float = 14.0) -> void:
+	current_speed = speed_value
 	lbl_score.text = "SCORE %d" % score
 	lbl_distance.text = "%d m   BEST %d m" % [distance, best]
 	lbl_coins.text = str(coins)
@@ -55,7 +77,7 @@ func update_data(score: int, coins: int, distance: int, best: int, event_name: S
 	for p in parts:
 		txt += p + "  "
 	lbl_power.text = txt
-	warning.color.a = clampf((7.0 - gap) / 7.0 * 0.22, 0.0, 0.22)
+	warning.color.a = clampf((7.0 - gap) / 7.0 * 0.28, 0.0, 0.28)
 
 func big_message(text: String, seconds: float = 0.8) -> void:
 	lbl_big.text = text

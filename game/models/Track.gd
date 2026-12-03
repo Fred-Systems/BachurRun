@@ -3,9 +3,11 @@ extends Node3D
 
 signal neighborhood_changed(hood: Dictionary)
 
-const LANE_X := [-2.2, 0.0, 2.2]
-const GROUND_COUNT := 6
-const TILE_LENGTH := 30.0
+const LANE_X := [-2.4, 0.0, 2.4]
+const GROUND_COUNT := 8
+const TILE_LENGTH := 25.0
+const PROP_COUNT := 30
+const PROP_SPACING := 7.0
 
 var ground_tiles: Array[MeshInstance3D] = []
 var props: Array[Dictionary] = []
@@ -13,9 +15,10 @@ var entities: Array[Dictionary] = []
 var hood: Dictionary = CharacterDefs.NEIGHBORHOODS[0]
 var rng := RandomNumberGenerator.new()
 var spawn_accum: float = 0.0
-var spawn_gap: float = 15.0
+var spawn_gap: float = 12.0
 var difficulty: float = 0.0
 var spin: float = 0.0
+var pattern_count: int = 0
 
 func setup(neighborhood: Dictionary, start_difficulty: float) -> void:
 	hood = neighborhood
@@ -30,46 +33,49 @@ func setup(neighborhood: Dictionary, start_difficulty: float) -> void:
 	props.clear()
 	for i in range(GROUND_COUNT):
 		var tile := MeshFactory.make_ground_tile(hood["ground"], hood["accent"])
-		tile.position.z = -float(i) * TILE_LENGTH
+		tile.position.z = TILE_LENGTH * 0.5 - float(i) * TILE_LENGTH
 		add_child(tile)
 		ground_tiles.append(tile)
-	for i in range(20):
-		var z := -float(i) * 8.0
+	for i in range(PROP_COUNT):
+		var z := 21.0 - float(i) * PROP_SPACING
 		for side in [-1, 1]:
-			var node: MeshInstance3D
-			if i % 4 == 2:
-				node = MeshFactory.make_lamp()
-			elif i % 4 == 3 and int(hood["id"]) != 3:
-				node = MeshFactory.make_tree()
-			else:
-				node = MeshFactory.make_building(i * 7 + side + int(hood["id"]) * 100, hood["buildings"], hood["accent"])
-				node.set_meta("kind", "building")
-			node.position = Vector3(side * rng.randf_range(5.6, 8.5), 0, z)
+			var node := _make_prop(i, side)
+			node.position = Vector3(side * rng.randf_range(5.4, 8.2), 0, z)
 			node.rotation.y = 0.0 if side < 0 else PI
 			add_child(node)
 			props.append({"node": node, "z": z})
 	spawn_accum = 0.0
-	spawn_gap = 15.0 - difficulty * 5.0
+	spawn_gap = 12.0 - difficulty * 4.0
+	pattern_count = 0
+
+func _make_prop(i: int, side: int) -> MeshInstance3D:
+	var choice := (i + side + 1) % 7
+	if choice == 2:
+		return MeshFactory.make_lamp()
+	if choice == 3:
+		return MeshFactory.make_tree()
+	if choice == 4:
+		return MeshFactory.make_bench()
+	if choice == 5:
+		return MeshFactory.make_sign(hood, i)
+	var node := MeshFactory.make_building(i * 7 + side + int(hood["id"]) * 100, hood["buildings"], hood["accent"])
+	node.set_meta("kind", "building")
+	return node
 
 func apply_neighborhood(neighborhood: Dictionary) -> void:
 	if neighborhood["id"] == hood["id"]:
 		return
 	hood = neighborhood
 	for tile in ground_tiles:
-		var g := GeoBuilder.new()
-		g.box(Vector3(0, -0.16, -15), Vector3(8.0, 0.3, 30.0), hood["ground"])
-		g.box(Vector3(-1.1, 0.0, -15), Vector3(0.05, 0.02, 30.0), hood["accent"] * 0.5)
-		g.box(Vector3(1.1, 0.0, -15), Vector3(0.05, 0.02, 30.0), hood["accent"] * 0.5)
-		tile.mesh = g.commit()
+		tile.mesh = MeshFactory.ground_tile_mesh(hood["ground"], hood["accent"])
 	for p in props:
 		var node: MeshInstance3D = p["node"]
-		if node.get_meta("kind", "") == "building":
-			node.queue_free()
-			var b := MeshFactory.make_building(rng.randi(), hood["buildings"], hood["accent"])
-			b.position = node.position
-			b.set_meta("kind", "building")
-			add_child(b)
-			p["node"] = b
+		node.queue_free()
+		var b := _make_prop(rng.randi() % PROP_COUNT, 1)
+		b.position = node.position
+		b.rotation.y = node.rotation.y
+		add_child(b)
+		p["node"] = b
 	neighborhood_changed.emit(hood)
 
 func _clear_entities() -> void:
@@ -84,46 +90,63 @@ func _add_entity(node: Node3D, type: String, lane: int, z: float, y: float = 0.0
 	entities.append(e)
 	return e
 
-func _coin_line(lane: int, z: float, count: int, height: float = 0.9) -> void:
+func _coin_line(lane: int, z: float, count: int, height: float = 0.95) -> void:
 	for i in range(count):
-		var e := _add_entity(MeshFactory.make_coin(), "coin", lane, z - float(i) * 1.7, height)
+		var e := _add_entity(MeshFactory.make_coin(), "coin", lane, z - float(i) * 1.6, height)
 		e["value"] = 1
 
 func _arc(lane: int, z: float, count: int) -> void:
 	for i in range(count):
 		var t := float(i) / float(maxi(1, count - 1))
-		var h := 0.9 + sin(t * PI) * 1.3
-		var e := _add_entity(MeshFactory.make_coin(), "coin", lane, z - float(i) * 1.7, h)
+		var h := 0.95 + sin(t * PI) * 1.5
+		var e := _add_entity(MeshFactory.make_coin(), "coin", lane, z - float(i) * 1.6, h)
 		e["value"] = 1
 
+func _spawn_vehicle(z: float) -> void:
+	var lane := rng.randi() % 3
+	var e := _add_entity(MeshFactory.make_vehicle(hood["accent"]), "vehicle", lane, z)
+	e["value"] = 2
+	e["drift"] = 0.0
+	e["x"] = LANE_X[lane]
+	e["drift_dir"] = 1 if rng.randf() < 0.5 else -1
+	e["drift_timer"] = rng.randf_range(0.6, 1.4)
+	e["wheels"] = e["node"].get_meta("wheels", [])
+	var other := (lane + 1) % 3
+	_coin_line(other, z - 2.0, 5)
+	if difficulty > 0.35:
+		var lane2 := (lane + 2) % 3
+		var e2 := _add_entity(MeshFactory.make_vehicle(hood["accent"]), "vehicle", lane2, z - 7.0)
+		e2["drift_dir"] = -1
+		e2["x"] = LANE_X[lane2]
+		e2["drift_timer"] = rng.randf_range(0.6, 1.4)
+		e2["wheels"] = e2["node"].get_meta("wheels", [])
+
 func _spawn_pattern(z: float) -> void:
+	pattern_count += 1
+	if pattern_count % 4 == 0:
+		_spawn_vehicle(z)
+		return
 	var roll: int = rng.randi() % 100
 	var lane: int = rng.randi() % 3
-	if roll < 30:
-		_coin_line(lane, z, rng.randi_range(5, 8))
-	elif roll < 48:
-		var obs: int = rng.randi() % 4
+	if roll < 24:
+		_coin_line(lane, z, rng.randi_range(5, 9))
+	elif roll < 42:
+		var obs: int = rng.randi() % 5
 		var e := _add_entity(MeshFactory.make_obstacle(obs, hood["accent"]), "obstacle", lane, z)
 		e["variant"] = obs
-		var other := (lane + 1 + rng.randi() % 2) % 3
-		_coin_line(other, z - 2.0, 4)
-	elif roll < 66:
+		_coin_line((lane + 1) % 3, z - 2.0, 4)
+	elif roll < 56:
 		var obs: int = rng.randi() % 2
 		var e := _add_entity(MeshFactory.make_obstacle(obs, hood["accent"]), "obstacle", lane, z)
 		e["variant"] = obs
-		_arc(lane, z - 1.0, 5)
-	elif roll < 76 and difficulty > 0.15:
-		var v := MeshFactory.make_vehicle()
-		var e := _add_entity(v, "vehicle", lane, z)
-		e["value"] = 2
-		e["drift"] = rng.randf_range(-0.55, 0.55)
-		var other := (lane + 1) % 3
-		_coin_line(other, z - 2.0, 4)
-	elif roll < 84:
+		_arc(lane, z - 1.0, 6)
+	elif roll < 70:
+		_spawn_vehicle(z)
+	elif roll < 80:
 		_add_entity(MeshFactory.make_record(), "record", lane, z, 1.0)
 		_coin_line(lane, z - 2.0, 4)
-	elif roll < 90:
-		_add_entity(MeshFactory.make_prize(), "prize", lane, z, 0.7)
+	elif roll < 88:
+		_add_entity(MeshFactory.make_prize(), "prize", lane, z, 0.75)
 		_coin_line((lane + 1) % 3, z - 2.0, 3)
 	else:
 		var kinds: Array = CharacterDefs.POWERUPS.keys()
@@ -135,47 +158,62 @@ func _spawn_pattern(z: float) -> void:
 func update(delta: float, speed: float, player_x: float, player_y: float, sliding: bool, magnet_radius: float) -> Array:
 	var events: Array = []
 	var move := speed * delta
-	spin += delta * 4.0
+	spin += delta * 4.5
 	for tile in ground_tiles:
 		tile.position.z += move
-		if tile.position.z > 20.0:
+		if tile.position.z > TILE_LENGTH * 1.5:
 			tile.position.z -= GROUND_COUNT * TILE_LENGTH
 	for p in props:
 		p["z"] += move
 		var node: MeshInstance3D = p["node"]
 		node.position.z = p["z"]
-		if p["z"] > 16.0:
-			p["z"] -= 160.0
+		if p["z"] > 21.0:
+			p["z"] -= PROP_COUNT * PROP_SPACING
 			node.position.z = p["z"]
 	spawn_accum += move
 	while spawn_accum >= spawn_gap:
 		spawn_accum -= spawn_gap
-		_spawn_pattern(-125.0)
-		spawn_gap = 15.0 - difficulty * 5.0
+		_spawn_pattern(-170.0)
+		spawn_gap = 12.0 - difficulty * 4.0
 	var keep: Array[Dictionary] = []
 	for e in entities:
 		var node: Node3D = e["node"]
 		e["z"] += move
 		node.position.z = e["z"]
 		if e["type"] == "vehicle":
-			var target: float = float(LANE_X[int(e["lane"])]) + float(e.get("drift", 0.0)) * sin(e["z"] * 0.06)
-			node.position.x = lerpf(node.position.x, target, delta * 1.8)
-			node.rotation.y = sin(e["z"] * 0.06) * 0.12
+			var x: float = float(e.get("x", node.position.x))
+			e["drift_timer"] = float(e.get("drift_timer", 0.0)) - delta
+			var target_lane: int = int(e["lane"])
+			if float(e["drift_timer"]) <= 0.0:
+				target_lane = clampi(target_lane + int(e.get("drift_dir", 1)), 0, 2)
+				if target_lane == int(e["lane"]):
+					e["drift_dir"] = -int(e.get("drift_dir", 1))
+					target_lane = clampi(target_lane + int(e["drift_dir"]), 0, 2)
+				e["lane"] = target_lane
+				e["drift_timer"] = rng.randf_range(0.9, 1.9)
+			var target_x: float = float(LANE_X[target_lane])
+			x = lerpf(x, target_x, clampf(delta * 2.4, 0.0, 1.0))
+			e["x"] = x
+			node.position.x = x
+			node.rotation.y = clampf((target_x - x) * 0.12, -0.18, 0.18)
+			var wheels: Array = e.get("wheels", [])
+			for w in wheels:
+				if w is MeshInstance3D:
+					w.rotate_z(delta * 7.0)
 		elif e["type"] == "coin" or e["type"] == "record" or e["type"] == "powerup":
 			node.rotation.y = spin
 		elif e["type"] == "prize":
 			node.rotation.y = spin * 0.5
 		if magnet_radius > 0.0 and (e["type"] == "coin" or e["type"] == "record"):
-			var dz: float = absf(e["z"])
-			if dz < magnet_radius and not bool(e["hit"]):
-				node.position.x = lerpf(node.position.x, player_x, delta * 6.0)
-				node.position.z = lerpf(node.position.z, 0.0, delta * 3.0)
+			if absf(e["z"]) < magnet_radius and not bool(e["hit"]):
+				node.position.x = lerpf(node.position.x, player_x, delta * 7.0)
+				node.position.z = lerpf(node.position.z, 0.0, delta * 3.5)
 				e["z"] = node.position.z
-		if not bool(e["hit"]) and absf(e["z"]) < 1.05:
+		if not bool(e["hit"]) and absf(e["z"]) < 1.1:
 			var dx: float = absf(node.position.x - player_x)
-			if dx < 1.0:
+			if dx < 1.05:
 				if e["type"] == "coin" or e["type"] == "record" or e["type"] == "prize" or e["type"] == "powerup":
-					if player_y < 2.6:
+					if player_y < 2.7:
 						e["hit"] = true
 						events.append({"event": "collect", "kind": e["type"], "value": e["value"], "powerup": e.get("powerup", "")})
 						node.visible = false
@@ -188,7 +226,7 @@ func update(delta: float, speed: float, player_x: float, player_y: float, slidin
 						elif idx == 1:
 							safe = sliding
 					elif e["type"] == "vehicle":
-						safe = player_y > 1.7
+						safe = player_y > 1.9
 					if safe:
 						if not bool(e["avoided"]):
 							e["avoided"] = true
@@ -196,12 +234,9 @@ func update(delta: float, speed: float, player_x: float, player_y: float, slidin
 					else:
 						e["hit"] = true
 						events.append({"event": "hit", "kind": e["type"]})
-		if e["z"] > 14.0:
+		if e["z"] > 18.0:
 			node.queue_free()
 		else:
 			keep.append(e)
 	entities = keep
 	return events
-
-func set_obstacle_variant(e: Dictionary, variant: int) -> void:
-	e["variant"] = variant

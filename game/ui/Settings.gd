@@ -5,12 +5,12 @@ func _ready() -> void:
 	UIKit.background(self, 0.55)
 	var back := UIKit.top_bar(self, "SETTINGS")
 	back.pressed.connect(func(): SceneRouter.goto(SceneRouter.MAIN_MENU))
+	var scroll := UIKit.content_scroll(self, 96.0, 12.0)
 	var v := VBoxContainer.new()
-	v.set_anchors_preset(Control.PRESET_CENTER)
-	v.custom_minimum_size = Vector2(420, 620)
+	v.custom_minimum_size = Vector2(420, 0)
+	v.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_theme_constant_override("separation", 10)
-	v.position = Vector2(0, 20)
-	add_child(v)
+	scroll.add_child(v)
 	var gpanel := UIKit.panel(Vector2(420, 74), true)
 	var gh := HBoxContainer.new()
 	gh.add_theme_constant_override("separation", 10)
@@ -59,6 +59,9 @@ func _ready() -> void:
 	update.pressed.connect(func(): UpdateChecker.check())
 	v.add_child(update)
 	v.add_child(UIKit.label("Updates are optional. Everything else works offline.", 14, UIKit.TEAL))
+	var credits := UIKit.button("MUSIC & AUDIO CREDITS", Vector2(320, 52))
+	credits.pressed.connect(_show_credits)
+	v.add_child(credits)
 	var reset := UIKit.button("RESET ALL PROGRESS", Vector2(320, 52))
 	reset.pressed.connect(_confirm_reset)
 	v.add_child(reset)
@@ -83,9 +86,20 @@ func _ready() -> void:
 	_confirm_dialog = confirm
 
 var _confirm_dialog: AcceptDialog
+var _credits_dialog: AcceptDialog
 
 func _confirm_reset() -> void:
 	_confirm_dialog.popup_centered(Vector2(400, 200))
+
+func _show_credits() -> void:
+	if _credits_dialog == null:
+		_credits_dialog = AcceptDialog.new()
+		_credits_dialog.title = "MUSIC & AUDIO CREDITS"
+		_credits_dialog.get_ok_button().text = "CLOSE"
+		_credits_dialog.custom_minimum_size = Vector2(420, 480)
+		add_child(_credits_dialog)
+	_credits_dialog.dialog_text = AudioCredits.text()
+	_credits_dialog.popup_centered(Vector2(430, 520))
 
 func _version() -> String:
 	var f := FileAccess.open("res://version.json", FileAccess.READ)

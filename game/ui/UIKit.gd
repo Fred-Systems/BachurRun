@@ -158,3 +158,17 @@ static func toast(root: Control, message: String, color: Color = GOLD) -> void:
 	tw.tween_property(l, "position:y", -190, 0.8)
 	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.8)
 	tw.tween_callback(l.queue_free)
+
+static func content_scroll(root: Control, top: float = 96.0, bottom: float = 12.0) -> ScrollContainer:
+	var s := ScrollContainer.new()
+	s.anchor_left = 0.0
+	s.anchor_right = 1.0
+	s.anchor_top = 0.0
+	s.anchor_bottom = 1.0
+	s.offset_left = 10.0
+	s.offset_right = -10.0
+	s.offset_top = top
+	s.offset_bottom = -bottom
+	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	root.add_child(s)
+	return s

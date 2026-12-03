@@ -22,8 +22,8 @@ var records: int = 0
 var slides: int = 0
 var jumps: int = 0
 var dodges: int = 0
-var speed: float = 13.0
-var gap: float = 12.0
+var speed: float = 14.0
+var gap: float = 7.0
 var countdown: float = 1.6
 var warning_timer: float = 0.0
 var powerups: Dictionary = {"Magnet": 0.0, "Shield": 0.0, "Boost": 0.0, "Double": 0.0, "Slow": 0.0}
@@ -50,21 +50,26 @@ func _build_world() -> void:
 	env.ambient_light_energy = 0.85
 	env.fog_enabled = true
 	env.fog_light_color = current_hood["sky"]
-	env.fog_depth_begin = 45.0
-	env.fog_depth_end = 115.0
+	env.fog_depth_begin = 65.0
+	env.fog_depth_end = 175.0
 	world_env = WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)
 	var sun := DirectionalLight3D.new()
-	sun.light_energy = 1.15
-	sun.rotation = Vector3(-0.75, -0.55, 0.0)
+	sun.light_energy = 1.35
+	sun.rotation = Vector3(-0.72, -0.55, 0.0)
 	add_child(sun)
+	var fill := DirectionalLight3D.new()
+	fill.light_energy = 0.45
+	fill.light_color = Color(0.6, 0.72, 1.0)
+	fill.rotation = Vector3(-0.3, 2.6, 0.0)
+	add_child(fill)
 	camera = Camera3D.new()
-	camera.fov = 63.0
+	camera.fov = 66.0
 	camera.near = 0.1
-	camera.far = 160.0
-	camera.position = Vector3(0, 3.5, 8.6)
-	camera.rotation = Vector3(-0.27, 0, 0)
+	camera.far = 240.0
+	camera.position = Vector3(0, 4.4, 13.5)
+	camera.rotation = Vector3(-0.23, 0, 0)
 	add_child(camera)
 	track = Track.new()
 	add_child(track)
@@ -79,7 +84,7 @@ func _build_player() -> void:
 	player.slid.connect(func(): slides += 1; AudioManager.play_sfx("sfx_slide"))
 	chaser = MeshFactory.make_character(8, true, {})
 	add_child(chaser)
-	chaser.position = Vector3(0, 0, -gap)
+	chaser.position = Vector3(0, -0.3, gap)
 
 func _build_hud() -> void:
 	hud = preload("res://game/game/HUD.gd").new()
@@ -101,7 +106,9 @@ func _process(delta: float) -> void:
 func elapsed_step(delta: float) -> void:
 	var slow := 0.55 if powerups["Slow"] > 0.0 else 1.0
 	var headstart := 1.0 + float(GameState.get_upgrade_level("headstart")) * 0.04 if distance < 20.0 else 1.0
-	speed = (13.2 + minf(distance / 260.0, 12.0)) * slow * headstart
+	speed = (14.0 + minf(distance / 90.0, 18.0) + minf(score / 4500.0, 5.0)) * slow * headstart
+	speed = minf(speed, 38.0)
+	camera.fov = lerpf(camera.fov, clampf(64.0 + (speed - 14.0) * 0.5, 64.0, 79.0), clampf(delta * 1.4, 0.0, 1.0))
 	distance += speed * delta * 0.42
 	score = int(distance * 10.0 * (1.0 + 0.1 * float(GameState.get_upgrade_level("score"))))
 	track.difficulty = clampf(distance / 6000.0, 0.0, 1.0)
@@ -120,12 +127,13 @@ func elapsed_step(delta: float) -> void:
 	for ev in events:
 		_handle_event(ev)
 	player.update(delta, speed / 13.0)
-	gap = minf(12.0, gap + delta * 0.32)
-	chaser.position.z = -gap
-	chaser.position.x = lerpf(chaser.position.x, player.position.x, clampf(delta * 2.2, 0.0, 1.0))
-	chaser.position.y = sin(distance * 0.35) * 0.06
+	gap = minf(7.0, gap + delta * 0.26)
+	chaser.position.z = gap
+	chaser.position.x = lerpf(chaser.position.x, player.position.x, clampf(delta * 3.0, 0.0, 1.0))
+	chaser.position.y = -0.3 + sin(distance * 0.45) * 0.08
+	_animate_chaser(delta)
 	warning_timer -= delta
-	if gap < 5.5 and warning_timer <= 0.0:
+	if gap < 4.5 and warning_timer <= 0.0:
 		warning_timer = 1.6
 		AudioManager.play_sfx("sfx_chaser", 1.0, -6.0)
 	for k in powerups.keys():
@@ -133,10 +141,10 @@ func elapsed_step(delta: float) -> void:
 			powerups[k] = maxf(0.0, powerups[k] - delta)
 			if powerups[k] == 0.0 and k == "Boost":
 				player.jump_scale = base_jump_scale
-	if gap <= 2.0:
+	if gap <= 1.6:
 		_end_run()
 		return
-	hud.update_data(score, coins_run, int(distance), GameState.get_stat("best_distance"), str(holiday["name"]), powerups, gap)
+	hud.update_data(score, coins_run, int(distance), GameState.get_stat("best_distance"), str(holiday["name"]), powerups, gap, speed)
 
 func _handle_event(ev: Dictionary) -> void:
 	var kind := str(ev.get("event", ""))
@@ -168,12 +176,12 @@ func _handle_event(ev: Dictionary) -> void:
 			AudioManager.play_sfx("sfx_powerup")
 			hud.big_message("SHIELD SAVED YOU!", 0.9)
 			return
-		gap -= 6.0
+		gap -= 3.2
 		player.invuln = 1.6
 		AudioManager.play_sfx("sfx_hit")
 		AudioManager.vibrate(80)
 		hud.big_message("WATCH OUT!", 0.7)
-		if gap <= 2.0:
+		if gap <= 1.6:
 			_end_run()
 
 func _activate_powerup(kind: String) -> void:
@@ -274,6 +282,19 @@ func _show_game_over(unlocked: Array) -> void:
 	menu.pressed.connect(func(): SceneRouter.goto(SceneRouter.MAIN_MENU))
 	box.add_child(menu)
 
+func _animate_chaser(delta: float) -> void:
+	if chaser == null:
+		return
+	var arm_l: MeshInstance3D = chaser.get_meta("arm_l")
+	var arm_r: MeshInstance3D = chaser.get_meta("arm_r")
+	var leg_l: MeshInstance3D = chaser.get_meta("leg_l")
+	var leg_r: MeshInstance3D = chaser.get_meta("leg_r")
+	var swing := sin(distance * 0.9) * 0.7
+	if arm_l: arm_l.rotation.x = swing
+	if arm_r: arm_r.rotation.x = -swing
+	if leg_l: leg_l.rotation.x = -swing
+	if leg_r: leg_r.rotation.x = swing
+
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		var t := event as InputEventScreenTouch
@@ -299,7 +320,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var k := (event as InputEventKey).keycode
-		if k == KEY_ESCAPE or k == KEY_P:
+		if k == KEY_BACK or k == KEY_ESCAPE or k == KEY_P:
 			toggle_pause()
 			return
 		if state != STATE_PLAYING:

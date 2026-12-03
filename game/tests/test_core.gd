@@ -91,7 +91,7 @@ func _test_world() -> void:
 	var t := Track.new()
 	root.add_child(t)
 	t.setup(CharacterDefs.NEIGHBORHOODS[0], 0.3)
-	check(t.ground_tiles.size() == 6, "ground tiles built")
+	check(t.ground_tiles.size() == 8, "ground tiles built")
 	check(t.props.size() > 20, "side props built")
 	var total_events := 0
 	for i in range(900):
@@ -99,6 +99,17 @@ func _test_world() -> void:
 		total_events += events.size()
 	check(total_events > 0, "track generates gameplay events")
 	check(t.entities.size() < 160, "entity count stays bounded")
+	var vehicles := 0
+	for i in range(20):
+		t._spawn_pattern(-170.0)
+	for e in t.entities:
+		if str(e["type"]) == "vehicle":
+			vehicles += 1
+	check(vehicles >= 3, "vehicles spawn frequently")
+	var max_tile_z := -9999.0
+	for tile in t.ground_tiles:
+		max_tile_z = maxf(max_tile_z, tile.position.z + 12.5)
+	check(max_tile_z >= 12.0, "ground extends behind the camera")
 	t.apply_neighborhood(CharacterDefs.NEIGHBORHOODS[1])
 	check(str(t.hood["name"]) == "Boro Park", "neighborhood swap")
 	t.queue_free()

@@ -5,13 +5,14 @@ var _content: VBoxContainer
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	UIKit.background(self, 0.48)
-	UIKit.top_bar(self, "MISSIONS")
+	var back := UIKit.top_bar(self, "MISSIONS")
+	back.pressed.connect(func(): SceneRouter.goto(SceneRouter.MAIN_MENU))
+	var scroll := UIKit.content_scroll(self, 96.0, 16.0)
 	_content = VBoxContainer.new()
-	_content.set_anchors_preset(Control.PRESET_CENTER)
-	_content.custom_minimum_size = Vector2(430, 700)
+	_content.custom_minimum_size = Vector2(430, 0)
+	_content.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_content.add_theme_constant_override("separation", 10)
-	_content.position = Vector2(0, 18)
-	add_child(_content)
+	scroll.add_child(_content)
 	_rebuild()
 
 func _rebuild() -> void:

@@ -4,37 +4,45 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	UIKit.background(self, 0.42)
 	AudioManager.play_music("music_menu")
+	var root_box := VBoxContainer.new()
+	root_box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root_box.offset_left = 16
+	root_box.offset_right = -16
+	root_box.offset_top = 12
+	root_box.offset_bottom = -12
+	root_box.add_theme_constant_override("separation", 7)
+	add_child(root_box)
 	var logo := TextureRect.new()
 	logo.texture = load("res://assets/art/logo.png")
 	logo.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	logo.set_anchors_preset(Control.PRESET_CENTER)
-	logo.size = Vector2(360, 180)
-	logo.position = Vector2(0, -292)
-	add_child(logo)
-	var stats := UIKit.panel(Vector2(420, 56))
+	logo.custom_minimum_size = Vector2(0, 150)
+	logo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	root_box.add_child(logo)
+	var stats := UIKit.panel(Vector2(400, 54))
 	var sh := HBoxContainer.new()
 	sh.set_anchors_preset(Control.PRESET_FULL_RECT)
-	sh.add_theme_constant_override("separation", 12)
+	sh.add_theme_constant_override("separation", 8)
 	stats.add_child(sh)
 	sh.add_child(UIKit.icon("coin.png", 30))
-	var coins := UIKit.label(str(GameState.get_coins()), 22, UIKit.GOLD, HORIZONTAL_ALIGNMENT_LEFT)
-	sh.add_child(coins)
+	sh.add_child(UIKit.label(str(GameState.get_coins()), 21, UIKit.GOLD, HORIZONTAL_ALIGNMENT_LEFT))
 	sh.add_child(UIKit.icon("gem.png", 30))
-	sh.add_child(UIKit.label(str(GameState.get_gems()), 22, UIKit.TEAL, HORIZONTAL_ALIGNMENT_LEFT))
+	sh.add_child(UIKit.label(str(GameState.get_gems()), 21, UIKit.TEAL, HORIZONTAL_ALIGNMENT_LEFT))
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sh.add_child(spacer)
 	sh.add_child(UIKit.label("BEST %d m" % GameState.get_stat("best_distance"), 17, UIKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT))
-	stats.position = Vector2(30, 120)
-	add_child(stats)
+	root_box.add_child(stats)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	root_box.add_child(scroll)
 	var menu := VBoxContainer.new()
-	menu.set_anchors_preset(Control.PRESET_CENTER)
-	menu.custom_minimum_size = Vector2(320, 420)
-	menu.add_theme_constant_override("separation", 7)
-	menu.position = Vector2(0, 55)
-	add_child(menu)
-	var play := UIKit.button("PLAY!", Vector2(300, 64), true)
+	menu.custom_minimum_size = Vector2(430, 0)
+	menu.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	menu.add_theme_constant_override("separation", 8)
+	scroll.add_child(menu)
+	var play := UIKit.button("PLAY!", Vector2(300, 62), true)
 	play.pressed.connect(func(): SceneRouter.goto(SceneRouter.RUNNER))
 	menu.add_child(play)
 	var daily := UIKit.button("DAILY GIFT")
@@ -48,39 +56,28 @@ func _ready() -> void:
 		UIKit.toast(self, "+%d coins  |  %d day streak!" % [reward, streak])
 	)
 	menu.add_child(daily)
-	var chars := UIKit.button("CHARACTERS")
-	chars.pressed.connect(func(): SceneRouter.goto(SceneRouter.CHARACTERS))
-	menu.add_child(chars)
-	var shop := UIKit.button("SHOP")
-	shop.pressed.connect(func(): SceneRouter.goto(SceneRouter.SHOP))
-	menu.add_child(shop)
-	var missions := UIKit.button("MISSIONS")
-	missions.pressed.connect(func(): SceneRouter.goto(SceneRouter.MISSIONS))
-	menu.add_child(missions)
-	var ach := UIKit.button("ACHIEVEMENTS")
-	ach.pressed.connect(func(): SceneRouter.goto(SceneRouter.ACHIEVEMENTS))
-	menu.add_child(ach)
-	var settings := UIKit.button("SETTINGS")
-	settings.pressed.connect(func(): SceneRouter.goto(SceneRouter.SETTINGS))
-	menu.add_child(settings)
+	for entry in [
+		{"text": "CHARACTERS", "scene": SceneRouter.CHARACTERS},
+		{"text": "SHOP", "scene": SceneRouter.SHOP},
+		{"text": "MISSIONS", "scene": SceneRouter.MISSIONS},
+		{"text": "ACHIEVEMENTS", "scene": SceneRouter.ACHIEVEMENTS},
+		{"text": "SETTINGS", "scene": SceneRouter.SETTINGS}
+	]:
+		var b := UIKit.button(str(entry["text"]))
+		b.pressed.connect(func(): SceneRouter.goto(str(entry["scene"])))
+		menu.add_child(b)
 	var hood := CharacterDefs.get_neighborhood(GameState.get_stat("best_distance"))
 	var banner := TextureRect.new()
 	banner.texture = load(str(hood["banner"]))
 	banner.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
 	banner.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	banner.set_anchors_preset(Control.PRESET_CENTER)
-	banner.size = Vector2(400, 125)
-	banner.position = Vector2(0, 315)
+	banner.custom_minimum_size = Vector2(0, 120)
+	banner.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(banner)
-	var info := UIKit.label("Now running: " + str(hood["name"]) + "   |   " + str(CharacterDefs.holiday()["name"]), 15, UIKit.CREAM)
-	info.set_anchors_preset(Control.PRESET_CENTER)
-	info.position = Vector2(0, 372)
-	add_child(info)
+	menu.add_child(banner)
+	menu.add_child(UIKit.label("Now running: " + str(hood["name"]) + "  |  " + str(CharacterDefs.holiday()["name"]), 15, UIKit.TEAL))
 	var footer := UIKit.label("Bachur Run v" + _version() + "  -  Offline. No ads. No accounts.", 13, Color(0.75, 0.78, 0.9))
-	footer.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	footer.position = Vector2(0, -22)
-	add_child(footer)
+	root_box.add_child(footer)
 
 func _refresh_daily_button(b: Button) -> void:
 	var d := GameState.get_daily()
@@ -88,7 +85,7 @@ func _refresh_daily_button(b: Button) -> void:
 		b.text = "DAILY GIFT CLAIMED"
 		b.disabled = true
 	else:
-		b.text = "DAILY GIFT  +%d" % (50 + 25 * (int(d["streak"]) - 1))
+		b.text = "DAILY GIFT  +%d" % mini(50 + 25 * (int(d["streak"]) - 1), 300)
 		b.disabled = false
 
 func _version() -> String:

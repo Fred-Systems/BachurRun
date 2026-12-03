@@ -52,3 +52,15 @@ func current_scene_path() -> String:
 	if s == null:
 		return ""
 	return s.scene_file_path
+
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventKey) or not event.pressed or (event as InputEventKey).echo:
+		return
+	if (event as InputEventKey).keycode != KEY_BACK:
+		return
+	var path := current_scene_path()
+	if path == RUNNER or path == SPLASH or path == MAIN_MENU or path.is_empty():
+		get_viewport().set_input_as_handled()
+		return
+	goto(MAIN_MENU)
+	get_viewport().set_input_as_handled()
