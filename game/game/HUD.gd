@@ -8,6 +8,7 @@ var lbl_coins: Label
 var lbl_event: Label
 var lbl_power: Label
 var lbl_combo: Label
+var lbl_revive: Label
 var lbl_big: Label
 var warning: ColorRect
 var speed_lines: Array[ColorRect] = []
@@ -44,6 +45,7 @@ func _ready() -> void:
 	btn.pressed.connect(func(): pause_pressed.emit())
 	add_child(btn)
 	lbl_combo = _place(UIKit.label("", 20, UIKit.GOLD, HORIZONTAL_ALIGNMENT_LEFT), Vector2(14, 718), Vector2(380, 30))
+	lbl_revive = _place(UIKit.label("", 15, Color(1, 0.55, 0.6), HORIZONTAL_ALIGNMENT_RIGHT), Vector2(260, 780), Vector2(200, 26))
 	lbl_power = _place(UIKit.label("", 17, UIKit.CREAM, HORIZONTAL_ALIGNMENT_LEFT), Vector2(14, 748), Vector2(380, 76))
 	lbl_big = UIKit.label("", 40, UIKit.GOLD)
 	lbl_big.set_anchors_preset(Control.PRESET_CENTER)
@@ -87,6 +89,8 @@ func update_data(score: int, coins: int, distance: int, best: int, event_name: S
 		lbl_combo.modulate = UIKit.GOLD
 	else:
 		lbl_combo.text = ""
+	var revives: int = GameState.get_powerup_count("revive")
+	lbl_revive.text = "REVIVE x%d" % revives if revives > 0 else ""
 	warning.color.a = clampf((7.0 - gap) / 7.0 * 0.28, 0.0, 0.28)
 
 func big_message(text: String, seconds: float = 0.8) -> void:

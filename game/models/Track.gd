@@ -20,6 +20,7 @@ var spawn_gap: float = 12.0
 var difficulty: float = 0.0
 var spin: float = 0.0
 var pattern_count: int = 0
+var skyline_nodes: Array[MeshInstance3D] = []
 
 func setup(neighborhood: Dictionary, start_difficulty: float) -> void:
 	hood = neighborhood
@@ -32,6 +33,9 @@ func setup(neighborhood: Dictionary, start_difficulty: float) -> void:
 	for p in props:
 		p["node"].queue_free()
 	props.clear()
+	for b in skyline_nodes:
+		b.queue_free()
+	skyline_nodes.clear()
 	for i in range(GROUND_COUNT):
 		var tile := MeshFactory.make_ground_tile(hood["ground"], hood["accent"])
 		tile.position.z = TILE_LENGTH * 0.5 - float(i) * TILE_LENGTH
@@ -39,12 +43,29 @@ func setup(neighborhood: Dictionary, start_difficulty: float) -> void:
 		ground_tiles.append(tile)
 	for i in range(PROP_COUNT):
 		var z := 21.0 - float(i) * PROP_SPACING
+		if i % 10 == 0 and i > 0:
+			var arch := MeshFactory.make_arch(hood)
+			arch.position = Vector3(0, 0, z)
+			add_child(arch)
+			props.append({"node": arch, "z": z})
+			continue
 		for side in [-1, 1]:
 			var node := _make_prop(i, side)
 			node.position = Vector3(side * rng.randf_range(5.4, 8.2), 0, z)
 			node.rotation.y = 0.0 if side < 0 else PI
+			if side > 0:
+				for child in node.get_children():
+					if child is Sprite3D:
+						child.rotation.y = PI
 			add_child(node)
 			props.append({"node": node, "z": z})
+	for i in range(16):
+		var b := MeshFactory.make_building(900 + i, hood["buildings"], hood["accent"])
+		b.position = Vector3((float(i) - 7.5) * 3.6, 0, -195.0 - float(i % 3) * 8.0)
+		b.scale = Vector3.ONE * 1.7
+		b.set_meta("kind", "skyline")
+		add_child(b)
+		skyline_nodes.append(b)
 	spawn_accum = 0.0
 	spawn_gap = 12.0 - difficulty * 4.0
 	pattern_count = 0
@@ -69,14 +90,26 @@ func apply_neighborhood(neighborhood: Dictionary) -> void:
 	hood = neighborhood
 	for tile in ground_tiles:
 		tile.mesh = MeshFactory.ground_tile_mesh(hood["ground"], hood["accent"])
+	for old in skyline_nodes:
+		old.queue_free()
+	skyline_nodes.clear()
+	for i in range(16):
+		var b := MeshFactory.make_building(900 + i, hood["buildings"], hood["accent"])
+		b.position = Vector3((float(i) - 7.5) * 3.6, 0, -195.0 - float(i % 3) * 8.0)
+		b.scale = Vector3.ONE * 1.7
+		b.set_meta("kind", "skyline")
+		add_child(b)
+		skyline_nodes.append(b)
 	for p in props:
 		var node: MeshInstance3D = p["node"]
+		if str(node.get_meta("kind", "")) == "arch":
+			continue
 		node.queue_free()
-		var b := _make_prop(rng.randi() % PROP_COUNT, 1)
-		b.position = node.position
-		b.rotation.y = node.rotation.y
-		add_child(b)
-		p["node"] = b
+		var replacement := _make_prop(rng.randi() % PROP_COUNT, 1)
+		replacement.position = node.position
+		replacement.rotation.y = node.rotation.y
+		add_child(replacement)
+		p["node"] = replacement
 	neighborhood_changed.emit(hood)
 
 func _clear_entities() -> void:

@@ -38,6 +38,15 @@ static func _mi(g: GeoBuilder, glow: bool = false) -> MeshInstance3D:
 	m.cast_shadow = 1 if glow == false else 0
 	return m
 
+static func _sign_sprite(path: String, width: float, pos: Vector3) -> Sprite3D:
+	var s := Sprite3D.new()
+	if ResourceLoader.exists(path):
+		s.texture = load(path)
+	s.pixel_size = width / 512.0
+	s.position = pos
+	s.cast_shadow = 0
+	return s
+
 static func _star(g: GeoBuilder, center: Vector3, size: float, color: Color) -> void:
 	for i in range(6):
 		var a := TAU * float(i) / 6.0
@@ -148,17 +157,17 @@ static func make_character(id: int, rabbi: bool = false, outfit: Dictionary = {}
 
 static func ground_tile_mesh(ground: Color, accent: Color) -> ArrayMesh:
 	var g := GeoBuilder.new()
-	g.box(Vector3.ZERO, Vector3(8.4, 0.3, TILE_LENGTH), ground)
+	g.box(Vector3(0, -0.15, 0), Vector3(8.4, 0.3, TILE_LENGTH), ground)
 	for side in [-1, 1]:
-		g.box(Vector3(side * 3.9, 0.06, 0), Vector3(0.5, 0.16, TILE_LENGTH), ground * 0.72)
-		g.box(Vector3(side * 3.6, 0.14, 0), Vector3(0.08, 0.04, TILE_LENGTH), accent * 0.45)
+		g.box(Vector3(side * 3.9, 0.07, 0), Vector3(0.5, 0.14, TILE_LENGTH), ground * 0.72)
+		g.box(Vector3(side * 3.6, 0.055, 0), Vector3(0.08, 0.03, TILE_LENGTH), accent * 0.45)
 	for lane in [-1.2, 1.2]:
 		for i in range(9):
-			g.box(Vector3(lane, 0.02, -10.0 + float(i) * 2.6), Vector3(0.07, 0.02, 1.2), accent * 0.55)
+			g.box(Vector3(lane, 0.012, -10.0 + float(i) * 2.6), Vector3(0.07, 0.008, 1.2), accent * 0.55)
 	for i in range(6):
 		var z: float = -10.0 + float(i) * 4.0
-		g.box(Vector3(-2.9, 0.021, z), Vector3(0.5, 0.012, 0.5), ground * 0.55)
-		g.box(Vector3(2.9, 0.021, z + 1.5), Vector3(0.5, 0.012, 0.5), ground * 0.55)
+		g.box(Vector3(-2.9, 0.011, z), Vector3(0.5, 0.006, 0.5), ground * 0.55)
+		g.box(Vector3(2.9, 0.011, z + 1.5), Vector3(0.5, 0.006, 0.5), ground * 0.55)
 	return g.commit()
 
 static func make_ground_tile(ground: Color, accent: Color) -> MeshInstance3D:
@@ -234,7 +243,9 @@ static func make_sign(hood: Dictionary, seed: int) -> MeshInstance3D:
 	for i in range(3):
 		g.box(Vector3(0.1 + float(i) * 0.2, 3.1, 0.1), Vector3(0.09, 0.45, 0.03), Color(0.08, 0.2, 0.35))
 	g.box(Vector3(0, 2.45, 0), Vector3(1.2, 0.12, 0.12), accent)
-	return _mi(g, true)
+	var node := _mi(g, true)
+	node.add_child(_sign_sprite("res://assets/art/hebrew_sign.png", 1.5, Vector3(0, 3.1, 0.12)))
+	return node
 
 static func make_obstacle(kind: int, accent: Color) -> MeshInstance3D:
 	var g := GeoBuilder.new()
@@ -305,6 +316,7 @@ static func make_vehicle(accent: Color = Color(1, 0.8, 0.3)) -> MeshInstance3D:
 			body.add_child(wheel)
 			wheels.append(wheel)
 	body.set_meta("wheels", wheels)
+	body.add_child(_sign_sprite("res://assets/art/tank_sign.png", 1.2, Vector3(0, 2.35, 0.64)))
 	return body
 
 static func make_coin() -> MeshInstance3D:
@@ -384,4 +396,20 @@ static func make_bus(accent: Color = Color(1, 0.8, 0.3)) -> MeshInstance3D:
 			body.add_child(w)
 			wheels.append(w)
 	body.set_meta("wheels", wheels)
+	body.add_child(_sign_sprite("res://assets/art/bus_sign.png", 1.6, Vector3(0, 2.16, 4.3)))
 	return body
+
+static func make_arch(hood: Dictionary) -> MeshInstance3D:
+	var g := GeoBuilder.new()
+	var accent: Color = hood["accent"]
+	var pillar := Color(0.16, 0.18, 0.26)
+	for side in [-1, 1]:
+		g.bevel_box(Vector3(side * 3.4, 2.3, 0), Vector3(0.45, 4.6, 0.5), 0.09, pillar)
+		g.box(Vector3(side * 3.4, 0.18, 0), Vector3(0.7, 0.36, 0.8), accent * 0.6)
+	g.bevel_box(Vector3(0, 4.85, 0), Vector3(7.3, 0.75, 0.65), 0.12, pillar)
+	g.box(Vector3(0, 4.85, 0.35), Vector3(6.8, 0.45, 0.05), accent)
+	_star(g, Vector3(-2.9, 4.85, 0.4), 0.28, pillar)
+	_star(g, Vector3(2.9, 4.85, 0.4), 0.28, pillar)
+	var node := _mi(g, true)
+	node.add_child(_sign_sprite("res://assets/art/hebrew_sign.png", 4.6, Vector3(0, 4.85, 0.42)))
+	return node

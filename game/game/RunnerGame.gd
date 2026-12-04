@@ -215,17 +215,21 @@ func _handle_event(ev: Dictionary) -> void:
 			return
 		if powerups["Shield"] > 0.0:
 			powerups["Shield"] = 0.0
-			player.invuln = 1.4
+			player.invuln = 1.6
 			AudioManager.play_sfx("sfx_powerup")
 			hud.big_message("SHIELD SAVED YOU!", 0.9)
 			return
-		gap -= 3.2
-		player.invuln = 1.6
+		if GameState.consume_powerup("revive"):
+			gap = 6.0
+			player.invuln = 2.5
+			AudioManager.play_sfx("sfx_unlock")
+			AudioManager.vibrate(60)
+			hud.big_message("REVIVED! KEEP RUNNING!", 1.4)
+			return
+		player.invuln = 2.0
 		AudioManager.play_sfx("sfx_hit")
-		AudioManager.vibrate(80)
-		hud.big_message("WATCH OUT!", 0.7)
-		if gap <= 1.6:
-			_end_run()
+		AudioManager.vibrate(120)
+		_end_run()
 
 func _activate_powerup(kind: String) -> void:
 	AudioManager.play_sfx("sfx_powerup")
@@ -252,19 +256,31 @@ func toggle_pause() -> void:
 			overlay.queue_free()
 			overlay = null
 
-func _show_pause() -> void:
+func _make_overlay(dim_alpha: float) -> VBoxContainer:
 	overlay = Control.new()
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(overlay)
 	var dim := ColorRect.new()
-	dim.color = Color(0.02, 0.02, 0.08, 0.78)
+	dim.color = Color(0.02, 0.02, 0.08, dim_alpha)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.add_child(dim)
+	var scroll := ScrollContainer.new()
+	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scroll.offset_left = 14.0
+	scroll.offset_right = -14.0
+	scroll.offset_top = 40.0
+	scroll.offset_bottom = -24.0
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	overlay.add_child(scroll)
 	var box := VBoxContainer.new()
-	box.set_anchors_preset(Control.PRESET_CENTER)
-	box.custom_minimum_size = Vector2(340, 300)
-	box.add_theme_constant_override("separation", 10)
-	overlay.add_child(box)
+	box.custom_minimum_size = Vector2(430, 0)
+	box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_theme_constant_override("separation", 9)
+	scroll.add_child(box)
+	return box
+
+func _show_pause() -> void:
+	var box := _make_overlay(0.78)
 	var t := UIKit.title("PAUSED", 34)
 	box.add_child(t)
 	var resume := UIKit.button("RESUME", Vector2(280, 56), true)
@@ -290,18 +306,7 @@ func _end_run() -> void:
 	_show_game_over(newly)
 
 func _show_game_over(unlocked: Array) -> void:
-	overlay = Control.new()
-	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(overlay)
-	var dim := ColorRect.new()
-	dim.color = Color(0.02, 0.02, 0.08, 0.82)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	overlay.add_child(dim)
-	var box := VBoxContainer.new()
-	box.set_anchors_preset(Control.PRESET_CENTER)
-	box.custom_minimum_size = Vector2(380, 520)
-	box.add_theme_constant_override("separation", 8)
-	overlay.add_child(box)
+	var box := _make_overlay(0.82)
 	box.add_child(UIKit.title("RUN COMPLETE", 30))
 	var p := UIKit.panel(Vector2(360, 210))
 	var v := VBoxContainer.new()
@@ -364,7 +369,11 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var k := (event as InputEventKey).keycode
 		if k == KEY_BACK or k == KEY_ESCAPE or k == KEY_P:
-			toggle_pause()
+			get_viewport().set_input_as_handled()
+			if state == STATE_OVER:
+				SceneRouter.goto(SceneRouter.MAIN_MENU)
+			else:
+				toggle_pause()
 			return
 		if state != STATE_PLAYING:
 			return

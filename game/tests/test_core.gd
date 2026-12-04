@@ -60,6 +60,10 @@ func _test_save() -> void:
 	gs.load_game()
 	check(gs.is_character_unlocked(5), "save/load round trip")
 	check(gs.get_stat("best_distance") == 1500, "stats survive reload")
+	gs.add_coins(1000)
+	check(gs.buy_powerup("revive"), "rare revive item can be purchased")
+	check(gs.consume_powerup("revive"), "revive is consumed to continue")
+	check(gs.get_powerup_count("revive") == 0, "revive only works once")
 	gs.reset_progress()
 
 func _test_player() -> void:

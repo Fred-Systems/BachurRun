@@ -43,7 +43,8 @@ const POWERUPS: Dictionary = {
 	"shield": {"name": "Shield", "desc": "Survive one collision", "icon": "shield.png", "price": 160},
 	"boost": {"name": "Boost", "desc": "Super jump for 12 seconds", "icon": "boost.png", "price": 140},
 	"double": {"name": "Double Coins", "desc": "2x coins for 12 seconds", "icon": "coin.png", "price": 200},
-	"slow": {"name": "Slow Time", "desc": "Slow the world for 8 seconds", "icon": "star.png", "price": 180}
+	"slow": {"name": "Slow Time", "desc": "Slow the world for 8 seconds", "icon": "star.png", "price": 180},
+	"revive": {"name": "Revive", "desc": "Rare: continue once after a fatal crash", "icon": "heart.png", "price": 750}
 }
 
 const NEIGHBORHOODS: Array[Dictionary] = [
