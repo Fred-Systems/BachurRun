@@ -1,65 +1,64 @@
-# Build and test report — Bachur Run v1.0.3
+# Build and test report — Bachur Run v1.0.4
 
 Build date: 2026-12-04
 Engine: Godot 4.7.2-stable (arm64 Linux), GL Compatibility renderer
 Repository: https://github.com/Fred-Systems/BachurRun
-Release: https://github.com/Fred-Systems/BachurRun/releases/tag/v1.0.3
+Release: https://github.com/Fred-Systems/BachurRun/releases/tag/v1.0.4
 
-## What changed in v1.0.3
+## What changed in v1.0.4
 
-- Ground flicker fixed: the road top surface was at y=0.15 while lane markings sat at y=0.02,
-  causing depth fighting every time a tile recycled. The road top is now y=0 and all markings,
-  curbs and props are placed above it.
-- One life per run, like Subway Surfers: a crash ends the run. A shield still saves one hit;
-  the new rare/expensive **Revive** item (750 coins, buyable in Shop → Power-Ups) automatically
-  continues a run once and is consumed. HUD shows `REVIVE xN` when owned.
-- Android physical Back is now explicitly handled and marked as consumed. Project setting
-  `application/config/quit_on_go_back=false` also prevents the activity from exiting; Back
-  pauses/resumes in-run, returns to menu from submenus, and returns to menu from Game Over.
-- Splash redesigned as a viewport-anchored layout with `LOADING BACHUR RUN...`, clamped logo
-  width and a proportional progress bar. Godot's boot-splash branding image was removed to
-  avoid a wide cropped image before the game scene starts.
-- Settings, Pause and Game Over overlays rebuilt as anchored full-rect scroll views, so no
-  content is cut off on short screens.
-- More modern scenery: original Hebrew signage sprites on street signs, Mitzvah Tanks and
-  buses; neighborhood entry arches; a distant skyline layer; textured/bevelled meshes and
-  softened shadows retained from v1.0.2.
+- Settings and every list screen are anchored, scrollable layouts; the update dialog is now a
+  viewport-sized scroll view so long release notes and buttons cannot be cut off. Splash also
+  uses a scroll container and clamped logo width.
+- Three separate records are tracked and displayed (Main Menu and Game Over): best distance,
+  best score and most coins collected in one round.
+- Bus riding rules fixed: lane changes while riding either transfer to an adjacent bus/train
+  running side by side or dismount and fall; jumping/sliding dismounts. Ziplines were added:
+  jump to grab the cable, glide above hazards for 5 seconds with a 1.5x score bonus, then drop.
+- Trains were added: jump aboard, ride, and be carried to the next neighborhood with a distance
+  bonus and scenery change.
+- Scenery now cycles with distance: city streets, bridge railings/supports, lit tunnels, and
+  gentle winding-road camera drift. Reduced normal-map strength, texture tiling and speed-line
+  intensity to remove shimmer/buzz.
+- Voice cues are on by default (Settings → VOICE CUES): nine formant-synthesized prompts with
+  on-screen subtitles, including a rougher, lower "rabbi" voice when the chaser closes in.
+  These are original synthesized vocalizations, not recorded speech.
 
 ## Deliverables
 
-- Signed APKs for v1.0.0, v1.0.1, v1.0.2 and v1.0.3 in `release/`
-- Full Godot source, original art/audio/texture/signage generators
+- Signed APKs v1.0.0 through v1.0.4 in `release/`
+- Full Godot source, original art/audio/texture/signage/voice generators
 - `scripts/release.sh` automatic release pipeline; same permanent signing key throughout
 
-## APK verification (v1.0.3)
+## APK verification (v1.0.4)
 
 | Check | Result |
 | --- | --- |
 | Package ID `com.fredsystems.bachurrun` | PASS |
-| Version `1.0.3` / code `10003` | PASS |
+| Version `1.0.4` / code `10004` | PASS |
 | Certificate SHA-256 `510D1D…CB99023C` (unchanged) | PASS |
 | apksigner v2 + v3 | PASS |
 | ZIP integrity and `.so` alignment | PASS |
-| Permissions (INTERNET, VIBRATE, REQUEST_INSTALL_PACKAGES) | PASS |
-| Signage textures and scenery code bundled | PASS |
-| SHA-256 | `55408adfb6ba36e90a7b9f77198ab3f577b3d9c57184f9cd81caab3fe3a53878` |
-| Size | 30,301,078 bytes |
+| Voice cues, signage and scenery assets bundled | PASS |
+| SHA-256 | `8b310ebca14349ee18f71b668ccb81640dcd4a0d0fbbbdd4a002dfea083b10cf` |
+| Size | 30,364,424 bytes |
 | GitHub release asset digest | identical SHA-256 |
 
 ## Tests
 
-- Core headless suite: **49/49 checks passed**.
-- Gameplay integration: a hit with no item ends the run (state 3); a hit with a purchased
-  Revive keeps the run going (state 1) and consumes the item.
-- Update checker end-to-end (headless, simulated old client): detected v1.0.1 from live GitHub,
-  downloaded, verified checksum/package/version/certificate and reached "UPDATE VERIFIED".
+- Core headless suite: **54/54 checks passed**, including three record stats, bridge/tunnel
+  scenery, train and zipline spawning, bus landing/riding, save/load and APK parsing.
+- Gameplay integration: a crash with no item ends the run (state 3); with a purchased Revive
+  the run continues (state 1) and the item is consumed.
+- Update checker end-to-end against live GitHub: detected v1.0.3 from a simulated old client,
+  displayed notes in the new scrollable dialog, downloaded and verified checksum, package,
+  version and certificate, reaching "UPDATE VERIFIED".
 - All eight scene smoke tests pass; runner exercised for 300+ frames.
 - `tools/verify_apk.py`: `all_passed: true`.
 
 ## Limitations
 
 - Physical Duoqin F21 Pro testing remains outstanding (no device/adb available).
-- AAB is still not produced: Godot requires a Gradle build and the template/cache exceeded
-  available disk space.
-- Art is original Pillow-generated and 3D is original procedural geometry; no Blender or AI
-  model/image tool was available in this environment.
+- AAB is still not produced: Godot requires a Gradle build and its cache exceeded available disk.
+- Art is original Pillow-generated and 3D is original procedural geometry (no Blender/AI tools
+  available). Voice cues are synthesized, not human-recorded dialogue.
