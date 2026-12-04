@@ -5,6 +5,7 @@ var _sfx_players: Array[AudioStreamPlayer] = []
 var _cache: Dictionary = {}
 var _music_enabled: bool = true
 var _sfx_enabled: bool = true
+var _voice_enabled: bool = true
 var _current_music: String = ""
 
 func _ready() -> void:
@@ -18,6 +19,7 @@ func _ready() -> void:
 		_sfx_players.append(p)
 	set_music_enabled(bool(GameState.get_setting("music")))
 	set_sfx_enabled(bool(GameState.get_setting("sfx")))
+	set_voice_enabled(bool(GameState.get_setting("voice")))
 
 func _stream(name: String) -> AudioStream:
 	if _cache.has(name):
@@ -84,6 +86,14 @@ func set_music_enabled(enabled: bool) -> void:
 
 func set_sfx_enabled(enabled: bool) -> void:
 	_sfx_enabled = enabled
+
+func set_voice_enabled(enabled: bool) -> void:
+	_voice_enabled = enabled
+
+func play_voice(name: String) -> void:
+	if not _voice_enabled or not _sfx_enabled:
+		return
+	play_sfx(name, 1.0, -3.0)
 
 func vibrate(ms: int = 30) -> void:
 	if bool(GameState.get_setting("vibration")):

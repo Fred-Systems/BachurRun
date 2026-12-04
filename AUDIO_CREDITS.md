@@ -26,6 +26,11 @@ All fourteen files in `assets/audio/` are original, procedurally synthesized mat
 
 All files are 22050 Hz, mono, 16-bit PCM. Peak amplitude is kept at or below 0.84. Generation is deterministic (fixed seeds) and idempotent: re-running the script reproduces byte-identical files.
 
+### Voice cues
+Nine short formant-synthesized vocal cues (`voice_*.wav`) provide spoken-style prompts
+("UP!", "WATCH OUT!", "ALL ABOARD!", and the chasing rabbi's rougher "voice"). No recorded
+human speech or third-party voice actor is used; in-game subtitles show the intended words.
+
 ## Third-party music
 
 No third-party recording is included in this project. A CC BY 4.0 klezmer-inflected track ("Samovar Party" by Shane Ivers, verified on its Free Music Archive source page) was evaluated for the menu, but its only direct download is MP3. Python's standard library has no MP3 decoder, and conversion is therefore impossible without ffmpeg; the track was not downloaded or used, and none of the files above contain it.

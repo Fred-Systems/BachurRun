@@ -5,7 +5,7 @@ func _ready() -> void:
 	UIKit.background(self, 0.55)
 	var back := UIKit.top_bar(self, "SETTINGS")
 	back.pressed.connect(func(): SceneRouter.goto(SceneRouter.MAIN_MENU))
-	var scroll := UIKit.content_scroll(self, 104.0, 14.0)
+	var scroll := UIKit.content_scroll(self, 110.0, 18.0)
 	var v := VBoxContainer.new()
 	v.custom_minimum_size = Vector2(420, 0)
 	v.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -33,7 +33,8 @@ func _ready() -> void:
 	for item in [
 		{"key": "music", "text": "MUSIC"},
 		{"key": "sfx", "text": "SOUND EFFECTS"},
-		{"key": "vibration", "text": "VIBRATION"}
+		{"key": "vibration", "text": "VIBRATION"},
+		{"key": "voice", "text": "VOICE CUES"}
 	]:
 		var row := UIKit.panel(Vector2(420, 62))
 		var h := HBoxContainer.new()
@@ -52,6 +53,9 @@ func _ready() -> void:
 			elif str(item["key"]) == "sfx":
 				AudioManager.set_sfx_enabled(on)
 				AudioManager.play_sfx("sfx_click")
+			elif str(item["key"]) == "voice":
+				AudioManager.set_voice_enabled(on)
+				AudioManager.play_voice("voice_coin")
 		)
 		h.add_child(chk)
 		v.add_child(row)

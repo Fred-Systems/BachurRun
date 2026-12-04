@@ -363,24 +363,33 @@ func _show_dialog(title: String, message: String, buttons: Array, show_progress:
 	layer.add_child(dim)
 	var panel := PanelContainer.new()
 	panel.set_anchors_preset(Control.PRESET_CENTER)
-	panel.custom_minimum_size = Vector2(420, 240)
+	var vp: Vector2 = Vector2(get_tree().root.size)
+	panel.custom_minimum_size = Vector2(mini(430.0, vp.x - 20.0), mini(520.0, vp.y - 40.0))
 	panel.add_theme_stylebox_override("panel", UIKit.style_light())
 	layer.add_child(panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
 	panel.add_child(box)
 	box.add_child(UIKit.title(title, 25))
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
+	var content := VBoxContainer.new()
+	content.custom_minimum_size = Vector2(mini(390.0, vp.x - 60.0), 0)
+	content.add_theme_constant_override("separation", 8)
+	scroll.add_child(content)
 	var lbl := UIKit.label(message, 16, UIKit.CREAM, HORIZONTAL_ALIGNMENT_LEFT)
 	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lbl.custom_minimum_size = Vector2(380, 80)
-	box.add_child(lbl)
+	lbl.custom_minimum_size = Vector2(mini(390.0, vp.x - 60.0), 60)
+	content.add_child(lbl)
 	var prog := ProgressBar.new()
-	prog.custom_minimum_size = Vector2(380, 18)
+	prog.custom_minimum_size = Vector2(mini(390.0, vp.x - 60.0), 18)
 	prog.show_percentage = false
 	prog.visible = show_progress
 	prog.add_theme_stylebox_override("background", UIKit.style_dark())
 	prog.add_theme_stylebox_override("fill", UIKit.style_gold())
-	box.add_child(prog)
+	content.add_child(prog)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 8)

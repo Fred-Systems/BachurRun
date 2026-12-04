@@ -24,6 +24,7 @@ const LINES: Array[String] = [
 	"- music_shop.wav (18 s): playful shop theme",
 	"- music_event.wav (18 s): festive holiday theme",
 	"- 10 original UI and gameplay sound effects",
+	"- 9 formant-synthesized voice cues with in-game subtitles (no recorded speech)",
 	"",
 	"All files: 22050 Hz, mono, 16-bit PCM. Peak amplitude <= 0.84.",
 	"Full documentation: AUDIO_CREDITS.md in the source repository.",

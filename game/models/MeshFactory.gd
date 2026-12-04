@@ -16,8 +16,8 @@ static func material() -> StandardMaterial3D:
 		if ResourceLoader.exists("res://assets/textures/detail_albedo.png"):
 			_material.albedo_texture = load("res://assets/textures/detail_albedo.png")
 			_material.normal_texture = load("res://assets/textures/detail_normal.png")
-			_material.uv1_scale = Vector3(2.2, 2.2, 2.2)
-			_material.normal_scale = 0.35
+			_material.uv1_scale = Vector3(1.1, 1.1, 1.1)
+			_material.normal_scale = 0.12
 	return _material
 
 static func glow_material() -> StandardMaterial3D:
@@ -412,4 +412,36 @@ static func make_arch(hood: Dictionary) -> MeshInstance3D:
 	_star(g, Vector3(2.9, 4.85, 0.4), 0.28, pillar)
 	var node := _mi(g, true)
 	node.add_child(_sign_sprite("res://assets/art/hebrew_sign.png", 4.6, Vector3(0, 4.85, 0.42)))
+	return node
+
+static func make_train(accent: Color = Color(1, 0.8, 0.3)) -> MeshInstance3D:
+	var g := GeoBuilder.new()
+	var steel := Color(0.58, 0.64, 0.72)
+	var dark := Color(0.12, 0.16, 0.24)
+	g.bevel_box(Vector3(0, 1.75, 0), Vector3(2.6, 2.9, 11.0), 0.2, steel)
+	g.box(Vector3(0, 0.42, 0), Vector3(2.7, 0.3, 11.1), dark)
+	g.box(Vector3(0, 3.08, 0), Vector3(2.7, 0.18, 11.1), accent)
+	for side in [-1, 1]:
+		g.box(Vector3(side * 1.32, 2.0, 0), Vector3(0.05, 0.8, 10.2), Color(0.3, 0.55, 0.78))
+		for i in range(9):
+			g.box(Vector3(side * 1.35, 2.0, -4.8 + float(i) * 1.2), Vector3(0.04, 0.85, 0.07), steel)
+	g.box(Vector3(0, 2.0, 5.53), Vector3(2.0, 0.7, 0.06), Color(0.28, 0.52, 0.76))
+	g.box(Vector3(0, 3.35, 0), Vector3(1.8, 0.18, 7.0), steel)
+	for side in [-1, 1]:
+		g.box(Vector3(side * 0.8, 0.7, 5.55), Vector3(0.4, 0.2, 0.08), Color(1, 0.96, 0.8))
+	var node := _mi(g)
+	node.add_child(_sign_sprite("res://assets/art/hebrew_sign.png", 2.2, Vector3(0, 2.0, 5.62)))
+	return node
+
+static func make_zipline() -> MeshInstance3D:
+	var g := GeoBuilder.new()
+	g.cylinder(Vector3(0, 0, 0), 0.045, 16.0, 6, Color(0.85, 0.88, 0.92), Vector3(PI * 0.5, 0, 0))
+	for z in [-6.0, 6.0]:
+		g.box(Vector3(0, -0.35, z), Vector3(0.18, 0.7, 0.18), Color(0.2, 0.22, 0.28))
+	var node := _mi(g, true)
+	var handle := GeoBuilder.new()
+	handle.box(Vector3(0, -0.35, 0), Vector3(0.7, 0.12, 0.12), Color(1.0, 0.8, 0.25))
+	var h := _mi(handle, true)
+	h.position = Vector3(0, 0, 0)
+	node.add_child(h)
 	return node

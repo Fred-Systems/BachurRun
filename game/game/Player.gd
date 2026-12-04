@@ -17,6 +17,8 @@ var invuln: float = 0.0
 var jump_scale: float = 1.0
 var run_time: float = 0.0
 var on_bus: Dictionary = {}
+var on_zip: bool = false
+var zip_y: float = 3.6
 var avatar: Node3D
 var _arm_l: MeshInstance3D
 var _arm_r: MeshInstance3D
@@ -42,6 +44,7 @@ func setup(character: Dictionary, outfit: Dictionary, jump_level: int) -> void:
 	slide_timer = 0.0
 	invuln = 0.0
 	on_bus = {}
+	on_zip = false
 	position = Vector3(target_x, 0, 0)
 
 func move_lane(dir: int) -> void:
@@ -65,6 +68,9 @@ func slide() -> void:
 		slide_timer = 0.72
 		slid.emit()
 
+func release_zip() -> void:
+	on_zip = false
+
 func force_jump() -> void:
 	vy = 11.0 * jump_scale
 	y = maxf(y, 0.05)
@@ -80,7 +86,10 @@ func get_y() -> float:
 
 func update(delta: float, speed_factor: float) -> void:
 	position.x = lerpf(position.x, target_x, clampf(delta * 12.0, 0.0, 1.0))
-	if not on_bus.is_empty():
+	if on_zip:
+		y = zip_y
+		vy = 0.0
+	elif not on_bus.is_empty():
 		y = float(on_bus.get("roof_y", y))
 		vy = 0.0
 	elif y > 0.0 or vy > 0.0:

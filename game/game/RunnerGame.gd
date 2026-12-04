@@ -14,6 +14,7 @@ var camera: Camera3D
 var world_env: WorldEnvironment
 var current_hood: Dictionary
 var holiday: Dictionary
+var scenery_mode: int = -1
 
 var distance: float = 0.0
 var score: int = 0
@@ -24,10 +25,13 @@ var jumps: int = 0
 var dodges: int = 0
 var combo: int = 0
 var on_bus: Dictionary = {}
+var on_zip: bool = false
+var zip_time: float = 0.0
 var speed: float = 14.0
 var gap: float = 7.0
 var countdown: float = 1.6
 var warning_timer: float = 0.0
+var voice_cooldown: float = 0.0
 var powerups: Dictionary = {"Magnet": 0.0, "Shield": 0.0, "Boost": 0.0, "Double": 0.0, "Slow": 0.0}
 var base_jump_scale: float = 1.0
 var overlay: Control
@@ -104,7 +108,7 @@ func _build_player() -> void:
 	dust.emitting = true
 	dust.position = Vector3(0, 0.08, 0.1)
 	player.add_child(dust)
-	player.jumped.connect(func(): jumps += 1; AudioManager.play_sfx("sfx_jump"))
+	player.jumped.connect(func(): jumps += 1; AudioManager.play_sfx("sfx_jump"); _voice("voice_jump", "UP!"))
 	player.slid.connect(func(): slides += 1; AudioManager.play_sfx("sfx_slide"))
 	chaser = MeshFactory.make_character(8, true, {})
 	chaser.rotation.y = PI
@@ -135,8 +139,21 @@ func elapsed_step(delta: float) -> void:
 	speed = minf(speed, 38.0)
 	camera.fov = lerpf(camera.fov, clampf(64.0 + (speed - 14.0) * 0.5, 64.0, 79.0), clampf(delta * 1.4, 0.0, 1.0))
 	distance += speed * delta * 0.42
-	score = int(distance * 10.0 * (1.0 + 0.1 * float(GameState.get_upgrade_level("score"))) * (1.0 + minf(float(combo) * 0.02, 1.0)) * (2.0 if not on_bus.is_empty() else 1.0))
+	score = int(distance * 10.0 * (1.0 + 0.1 * float(GameState.get_upgrade_level("score"))) * (1.0 + minf(float(combo) * 0.02, 1.0)) * (2.0 if not on_bus.is_empty() else (1.5 if on_zip else 1.0)))
 	track.difficulty = clampf(distance / 6000.0, 0.0, 1.0)
+	var mode: int = (int(distance) / 700) % 4
+	if mode != scenery_mode:
+		scenery_mode = mode
+		track.set_scenery(mode)
+		var names := ["CITY STREETS", "BRIDGE AHEAD", "TUNNEL AHEAD", "WINDING ROAD"]
+		hud.big_message(names[mode], 1.2)
+	if mode == 3:
+		var sway := sin(distance * 0.012)
+		camera.position.x = lerpf(camera.position.x, sway * 0.6, clampf(delta * 1.5, 0.0, 1.0))
+		camera.rotation.y = lerpf(camera.rotation.y, sway * 0.025, clampf(delta * 1.5, 0.0, 1.0))
+	else:
+		camera.position.x = lerpf(camera.position.x, 0.0, clampf(delta * 1.5, 0.0, 1.0))
+		camera.rotation.y = lerpf(camera.rotation.y, 0.0, clampf(delta * 1.5, 0.0, 1.0))
 	var hood := CharacterDefs.get_neighborhood(int(distance))
 	if hood["id"] != current_hood["id"]:
 		current_hood = hood
@@ -145,6 +162,16 @@ func elapsed_step(delta: float) -> void:
 		world_env.environment.fog_light_color = hood["sky"]
 		hud.big_message("Welcome to " + str(hood["name"]) + "!", 1.4)
 		AudioManager.play_sfx("sfx_unlock")
+	if on_zip:
+		player.on_zip = true
+		player.y = player.zip_y
+		player.position.y = player.y
+		player.vy = 0.0
+		zip_time -= delta
+		if zip_time <= 0.0:
+			on_zip = false
+			player.release_zip()
+			hud.big_message("ZIPLINE COMPLETE!", 0.9)
 	if not on_bus.is_empty():
 		player.on_bus = on_bus
 		player.y = float(on_bus.get("roof_y", 2.5))
@@ -163,9 +190,11 @@ func elapsed_step(delta: float) -> void:
 	chaser.position.y = -0.3 + sin(distance * 0.45) * 0.08
 	_animate_chaser(delta)
 	warning_timer -= delta
+	voice_cooldown -= delta
 	if gap < 4.5 and warning_timer <= 0.0:
 		warning_timer = 1.6
 		AudioManager.play_sfx("sfx_chaser", 1.0, -6.0)
+		_voice("voice_rabbi", "THE RABBI IS CATCHING YOU!")
 	for k in powerups.keys():
 		if powerups[k] > 0.0:
 			powerups[k] = maxf(0.0, powerups[k] - delta)
@@ -186,6 +215,7 @@ func _handle_event(ev: Dictionary) -> void:
 			coins_run += int(round(float(ev["value"]) * mult))
 			AudioManager.play_sfx("sfx_coin", 1.0 + float(coins_run % 5) * 0.04, -4.0)
 		elif item == "record":
+			_voice("voice_record", "RECORD FOUND!")
 			records += 1
 			coins_run += 12
 			AudioManager.play_sfx("sfx_unlock")
@@ -196,6 +226,7 @@ func _handle_event(ev: Dictionary) -> void:
 		elif item == "powerup":
 			_activate_powerup(str(ev.get("powerup", "magnet")))
 	elif kind == "land_bus":
+		_voice("voice_bus", "NICE JUMP! ON THE BUS!")
 		on_bus = ev.get("bus", {})
 		player.on_bus = on_bus
 		combo += 3
@@ -204,6 +235,27 @@ func _handle_event(ev: Dictionary) -> void:
 	elif kind == "bus_end":
 		on_bus = {}
 		player.on_bus = {}
+	elif kind == "train_end":
+		_voice("voice_train", "ALL ABOARD!")
+		on_bus = {}
+		player.on_bus = {}
+		distance += 650.0
+		var next_hood := CharacterDefs.get_neighborhood(int(distance))
+		current_hood = next_hood
+		track.apply_neighborhood(next_hood)
+		world_env.environment.background_color = next_hood["sky"]
+		world_env.environment.fog_light_color = next_hood["sky"]
+		hud.big_message("TRAIN TO " + str(next_hood["name"]) + "!", 1.8)
+		AudioManager.play_sfx("sfx_unlock")
+	elif kind == "grab_zip":
+		_voice("voice_zip", "HOLD ON TIGHT!")
+		on_zip = true
+		zip_time = 5.0
+		player.on_zip = true
+		player.y = player.zip_y
+		player.vy = 0.0
+		AudioManager.play_sfx("sfx_powerup")
+		hud.big_message("ZIPLINE!  1.5x SCORE", 1.2)
 	elif kind == "dodge":
 		dodges += 1
 		combo += 1
@@ -227,6 +279,7 @@ func _handle_event(ev: Dictionary) -> void:
 			hud.big_message("REVIVED! KEEP RUNNING!", 1.4)
 			return
 		player.invuln = 2.0
+		_voice("voice_watchout", "WATCH OUT!")
 		AudioManager.play_sfx("sfx_hit")
 		AudioManager.vibrate(120)
 		_end_run()
@@ -300,6 +353,7 @@ func _end_run() -> void:
 	if state == STATE_OVER:
 		return
 	state = STATE_OVER
+	_voice("voice_finish", "NICE RUN!")
 	AudioManager.play_sfx("sfx_finish")
 	var d := int(distance)
 	var newly := GameState.record_run(d, score, coins_run, records, slides, jumps, dodges)
@@ -316,7 +370,9 @@ func _show_game_over(unlocked: Array) -> void:
 	v.add_child(UIKit.label("SCORE   %d" % score, 22, UIKit.GOLD))
 	v.add_child(UIKit.label("COINS   %d" % coins_run, 22, UIKit.GOLD))
 	v.add_child(UIKit.label("RECORDS   %d" % records, 20, UIKit.TEAL))
-	v.add_child(UIKit.label("BEST   %d m" % GameState.get_stat("best_distance"), 20, UIKit.TEAL))
+	v.add_child(UIKit.label("BEST DIST   %d m" % GameState.get_stat("best_distance"), 18, UIKit.TEAL))
+	v.add_child(UIKit.label("BEST SCORE   %d" % GameState.get_stat("best_score"), 18, UIKit.GOLD))
+	v.add_child(UIKit.label("BEST COINS   %d" % GameState.get_stat("best_coins"), 18, UIKit.GOLD))
 	box.add_child(p)
 	if unlocked.size() > 0:
 		box.add_child(UIKit.label("ACHIEVEMENT: " + str(unlocked[0]["name"]), 18, UIKit.GOLD))
@@ -329,6 +385,46 @@ func _show_game_over(unlocked: Array) -> void:
 	var menu := UIKit.button("MAIN MENU")
 	menu.pressed.connect(func(): SceneRouter.goto(SceneRouter.MAIN_MENU))
 	box.add_child(menu)
+
+func _voice(name: String, text: String) -> void:
+	if voice_cooldown > 0.0:
+		return
+	voice_cooldown = 1.2
+	AudioManager.play_voice(name)
+	hud.voice_subtitle(text)
+
+func _dismount() -> void:
+	if not on_bus.is_empty():
+		on_bus["riding"] = false
+		on_bus = {}
+		player.on_bus = {}
+	if on_zip:
+		on_zip = false
+		player.release_zip()
+
+func _ride_move(dir: int) -> void:
+	if on_bus.is_empty():
+		player.move_lane(dir)
+		return
+	var current_lane: int = int(on_bus.get("lane", 1))
+	var target_lane: int = clampi(current_lane + dir, 0, 2)
+	if target_lane == current_lane:
+		return
+	for e in track.entities:
+		if e == on_bus or not (str(e["type"]) == "bus" or str(e["type"]) == "train"):
+			continue
+		if int(e["lane"]) == target_lane and absf(float(e["z"])) < 5.5 and not bool(e.get("hit", false)):
+			on_bus["riding"] = false
+			e["riding"] = true
+			e["hit"] = true
+			e["ride_time"] = 4.0
+			on_bus = e
+			player.on_bus = e
+			player.position.x = float(e.get("x", player.position.x))
+			AudioManager.play_sfx("sfx_coin")
+			return
+	_dismount()
+	player.move_lane(dir)
 
 func _animate_chaser(delta: float) -> void:
 	if chaser == null:
@@ -352,18 +448,21 @@ func _input(event: InputEvent) -> void:
 		elif t.index == _touch_index and state == STATE_PLAYING:
 			var d := t.position - _touch_start
 			if absf(d.x) > 32.0 and absf(d.x) > absf(d.y):
-				player.move_lane(-1 if d.x < 0 else 1)
+				_ride_move(-1 if d.x < 0 else 1)
 			elif d.y < -32.0:
+				_dismount()
 				player.jump()
 			elif d.y > 32.0:
+				_dismount()
 				player.slide()
 			else:
 				var w: float = get_viewport().get_visible_rect().size.x
 				if t.position.x < w * 0.34:
-					player.move_lane(-1)
+					_ride_move(-1)
 				elif t.position.x > w * 0.66:
-					player.move_lane(1)
+					_ride_move(1)
 				else:
+					_dismount()
 					player.jump()
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -378,10 +477,12 @@ func _input(event: InputEvent) -> void:
 		if state != STATE_PLAYING:
 			return
 		if k == KEY_LEFT or k == KEY_A:
-			player.move_lane(-1)
+			_ride_move(-1)
 		elif k == KEY_RIGHT or k == KEY_D:
-			player.move_lane(1)
+			_ride_move(1)
 		elif k == KEY_UP or k == KEY_W or k == KEY_SPACE:
+			_dismount()
 			player.jump()
 		elif k == KEY_DOWN or k == KEY_S:
+			_dismount()
 			player.slide()

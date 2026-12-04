@@ -9,6 +9,7 @@ var lbl_event: Label
 var lbl_power: Label
 var lbl_combo: Label
 var lbl_revive: Label
+var lbl_voice: Label
 var lbl_big: Label
 var warning: ColorRect
 var speed_lines: Array[ColorRect] = []
@@ -47,6 +48,7 @@ func _ready() -> void:
 	lbl_combo = _place(UIKit.label("", 20, UIKit.GOLD, HORIZONTAL_ALIGNMENT_LEFT), Vector2(14, 718), Vector2(380, 30))
 	lbl_revive = _place(UIKit.label("", 15, Color(1, 0.55, 0.6), HORIZONTAL_ALIGNMENT_RIGHT), Vector2(260, 780), Vector2(200, 26))
 	lbl_power = _place(UIKit.label("", 17, UIKit.CREAM, HORIZONTAL_ALIGNMENT_LEFT), Vector2(14, 748), Vector2(380, 76))
+	lbl_voice = _place(UIKit.label("", 16, Color(1, 0.92, 0.7), HORIZONTAL_ALIGNMENT_CENTER), Vector2(60, 104), Vector2(360, 28))
 	lbl_big = UIKit.label("", 40, UIKit.GOLD)
 	lbl_big.set_anchors_preset(Control.PRESET_CENTER)
 	lbl_big.position = Vector2(0, -80)
@@ -58,7 +60,7 @@ func _process(delta: float) -> void:
 		line.position.y += (120.0 + current_speed * 14.0) * delta
 		if line.position.y > 870.0:
 			line.position.y = -80.0
-		line.color.a = intensity * 0.22
+		line.color.a = intensity * 0.10
 
 func _place(l: Label, pos: Vector2, size: Vector2) -> Label:
 	l.position = pos
@@ -92,6 +94,13 @@ func update_data(score: int, coins: int, distance: int, best: int, event_name: S
 	var revives: int = GameState.get_powerup_count("revive")
 	lbl_revive.text = "REVIVE x%d" % revives if revives > 0 else ""
 	warning.color.a = clampf((7.0 - gap) / 7.0 * 0.28, 0.0, 0.28)
+
+func voice_subtitle(text: String) -> void:
+	lbl_voice.text = text
+	lbl_voice.modulate.a = 1.0
+	var tw := create_tween()
+	tw.tween_interval(1.1)
+	tw.tween_property(lbl_voice, "modulate:a", 0.0, 0.5)
 
 func big_message(text: String, seconds: float = 0.8) -> void:
 	lbl_big.text = text

@@ -38,6 +38,7 @@ func _default_data() -> Dictionary:
 			"total_distance": 0,
 			"best_distance": 0,
 			"best_score": 0,
+			"best_coins": 0,
 			"records": 0,
 			"slides": 0,
 			"jumps": 0,
@@ -45,7 +46,7 @@ func _default_data() -> Dictionary:
 		},
 		"achievements": [],
 		"daily": {"date": "", "streak": 0, "claimed": false, "missions": []},
-		"settings": {"graphics": 0, "sfx": true, "music": true, "vibration": true}
+		"settings": {"graphics": 0, "sfx": true, "music": true, "vibration": true, "voice": true}
 	}
 
 func load_game() -> void:
@@ -307,6 +308,7 @@ func record_run(distance: int, score: int, coins: int, records: int, slides: int
 	s["total_distance"] = int(s["total_distance"]) + distance
 	s["best_distance"] = maxi(int(s["best_distance"]), distance)
 	s["best_score"] = maxi(int(s["best_score"]), score)
+	s["best_coins"] = maxi(int(s["best_coins"]), coins)
 	s["records"] = int(s["records"]) + records
 	s["slides"] = int(s["slides"]) + slides
 	s["jumps"] = int(s["jumps"]) + jumps

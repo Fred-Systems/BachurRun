@@ -21,14 +21,18 @@ func _ready() -> void:
 		var tw := create_tween()
 		tw.tween_property(dot, "position:y", dot.position.y + rng.randf_range(160, 400), rng.randf_range(1.6, 3.2))
 		tw.parallel().tween_property(dot, "modulate:a", 0.0, rng.randf_range(1.6, 3.2))
+	var scroll := ScrollContainer.new()
+	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scroll.offset_left = 12.0
+	scroll.offset_right = -12.0
+	scroll.offset_top = 12.0
+	scroll.offset_bottom = -12.0
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(scroll)
 	var root_box := VBoxContainer.new()
-	root_box.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root_box.offset_left = 16
-	root_box.offset_right = -16
-	root_box.offset_top = 20
-	root_box.offset_bottom = -20
+	root_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	root_box.add_theme_constant_override("separation", 8)
-	add_child(root_box)
+	scroll.add_child(root_box)
 	var logo_wrap := Control.new()
 	logo_wrap.custom_minimum_size = Vector2(0, 230)
 	logo_wrap.size_flags_vertical = Control.SIZE_SHRINK_CENTER

@@ -53,6 +53,8 @@ func _test_save() -> void:
 	gs.record_run(1500, 15000, 100, 2, 10, 10, 10)
 	check(gs.get_stat("best_distance") == 1500, "best distance record")
 	check(gs.get_stat("records") == 2, "record collectible stat")
+	check(gs.get_stat("best_score") == 15000, "best score record")
+	check(gs.get_stat("best_coins") == 100, "best coins in one run record")
 	check(gs.is_achievement_unlocked("first_run"), "achievement unlock")
 	var first: bool = gs.claim_daily()
 	var second: bool = gs.claim_daily()
@@ -129,6 +131,20 @@ func _test_world() -> void:
 	check(bus_riding, "player rides the bus")
 	t.apply_neighborhood(CharacterDefs.NEIGHBORHOODS[1])
 	check(str(t.hood["name"]) == "Boro Park", "neighborhood swap")
+	t.set_scenery(1)
+	check(t.scenery_nodes.size() > 0, "bridge scenery builds")
+	t.set_scenery(2)
+	check(t.scenery_mode == 2, "tunnel scenery mode")
+	t._spawn_train(0.0)
+	t._spawn_zipline(0.0)
+	var train_found := false
+	var zip_found := false
+	for e in t.entities:
+		if str(e["type"]) == "train":
+			train_found = true
+		if str(e["type"]) == "zipline":
+			zip_found = true
+	check(train_found and zip_found, "train and zipline entities spawn")
 	t.queue_free()
 
 func _test_updates() -> void:
