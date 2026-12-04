@@ -2,7 +2,7 @@
 
 config/name="Bachur Run"
 config/description="A premium offline Jewish-themed endless runner for Android"
-config/version="1.0.2"
+config/version="1.0.3"
 config/quit_on_go_back=false
 config/auto_accept_quit=false
 run/main_scene="res://scenes/splash.tscn"
